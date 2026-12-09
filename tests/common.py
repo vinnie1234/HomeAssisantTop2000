@@ -1,0 +1,109 @@
+"""Helpers shared by the tests that run the integration inside Home Assistant."""
+
+import copy
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from custom_components.top2000.const import CONF_SCAN_INTERVAL, DOMAIN
+
+from .conftest import load_fixture_json
+
+SITE = "https://www.nporadio2.nl"
+PLAYED_TRACKS_URL = f"{SITE}/api/tracks"
+FIRST_TRACK_PAGE_URL = f"{SITE}/top2000/statistieken/door-de-jaren-heen/queen/bohemian-rhapsody"
+FIRST_TRACK_POSITIONS_URL = f"{SITE}/api/statistics/positions/track/1"
+
+# The tests do not depend on the date they run on: the newest edition that can exist is the one of this year,
+# and the statistics fixtures end in 2025
+THIS_YEAR = dt_util.now().year
+LAST_YEAR = THIS_YEAR - 1
+
+# How far into the newest track of the played-tracks fixture "now" is by default
+DEFAULT_SECONDS_PLAYED = 93
+TRACK_SECONDS = 240
+
+_AMSTERDAM = ZoneInfo("Europe/Amsterdam")
+
+
+def chart_url(year: int) -> str:
+    return f"{SITE}/api/charts/npo-radio-2-top-2000-van-{year}-12-25"
+
+
+def chart_of(year: int) -> dict:
+    """The chart fixture (the edition of 2025) as the edition of another year."""
+    chart = copy.deepcopy(load_fixture_json("chart.json"))
+    chart["chartDate"] = f"{year}-12-25 00:00:00"
+    chart["slug"] = f"npo-radio-2-top-2000-van-{year}-12-25"
+    return chart
+
+
+def played_tracks_at(now: datetime, *, newest_started_ago: timedelta = timedelta(seconds=DEFAULT_SECONDS_PLAYED)) -> dict:
+    """The played-tracks fixture moved in time, so that its newest track started `newest_started_ago` before `now`."""
+    raw = copy.deepcopy(load_fixture_json("played_tracks.json"))
+    newest_start = datetime.fromisoformat(raw["data"][0]["startdatetime"]).replace(tzinfo=_AMSTERDAM)
+    shift = (now - newest_started_ago) - newest_start
+    for item in raw["data"]:
+        for key in ("startdatetime", "enddatetime"):
+            moved = datetime.fromisoformat(item[key]).replace(tzinfo=_AMSTERDAM) + shift
+            item[key] = moved.astimezone(_AMSTERDAM).replace(tzinfo=None).isoformat()
+    return raw
+
+
+def statistics_page(track_id: int) -> str:
+    return (
+        '<html><script id="__NEXT_DATA__" type="application/json">'
+        f'{{"props": {{"pageProps": {{"initialTrack": {{"id": {track_id}}}}}}}}}'
+        "</script></html>"
+    )
+
+
+def mock_nporadio2(
+    aioclient_mock: AiohttpClientMocker,
+    *,
+    published: tuple[int, ...] = (LAST_YEAR,),
+    played: dict | None = None,
+    played_status: int = 200,
+    chart_exc: Exception | None = None,
+) -> None:
+    """The site as it is now. Starts over every time, so a test can change what the site answers.
+
+    `published`: the years of which the chart is published; the API answers 500 for the others.
+    `played`: the played tracks, by default the newest track started 93 seconds ago.
+    `chart_exc`: every chart request fails with this.
+    """
+    aioclient_mock.clear_requests()
+    for year in range(THIS_YEAR - 5, THIS_YEAR + 3):
+        if chart_exc is not None:
+            aioclient_mock.get(chart_url(year), exc=chart_exc)
+        elif year in published:
+            aioclient_mock.get(chart_url(year), json=chart_of(year))
+        else:
+            aioclient_mock.get(chart_url(year), status=500, json={"error": True})
+    aioclient_mock.get(
+        PLAYED_TRACKS_URL,
+        status=played_status,
+        json=played if played is not None else played_tracks_at(dt_util.utcnow()),
+    )
+    aioclient_mock.get(FIRST_TRACK_PAGE_URL, text=statistics_page(1))
+    aioclient_mock.get(FIRST_TRACK_POSITIONS_URL, json=load_fixture_json("positions_1.json"))
+
+
+async def setup_integration(hass: HomeAssistant, scan_interval: int = 30) -> MockConfigEntry:
+    entry = MockConfigEntry(domain=DOMAIN, title="Top 2000", data={}, options={CONF_SCAN_INTERVAL: scan_interval})
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def entity_id(hass: HomeAssistant, entry: MockConfigEntry, platform: str, key: str) -> str:
+    """The entity id of an entity of the integration, found by its unique id."""
+    found = er.async_get(hass).async_get_entity_id(platform, DOMAIN, f"{entry.entry_id}_{key}")
+    assert found is not None, f"no {platform} entity {key}"
+    return found

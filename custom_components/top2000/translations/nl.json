@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Top 2000 instellen",
+        "description": "De Top 2000 van NPO Radio 2: de hele lijst, statistieken per nummer en wat er nu gedraaid wordt.",
+        "data": {
+          "scan_interval": "Verversinterval (seconden)"
+        },
+        "data_description": {
+          "scan_interval": "Hoe vaak wordt opgehaald wat er nu gedraaid wordt. De lijst zelf wordt elk uur ververst."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Top 2000",
+        "data": {
+          "scan_interval": "Verversinterval (seconden)"
+        },
+        "data_description": {
+          "scan_interval": "Hoe vaak wordt opgehaald wat er nu gedraaid wordt. De lijst zelf wordt elk uur ververst."
+        }
+      }
+    }
+  },
+  "entity": {
+    "media_player": {
+      "now_playing": {
+        "name": "Nu gedraaid"
+      }
+    },
+    "sensor": {
+      "now_playing_position": {
+        "name": "Positie van het nummer dat nu draait"
+      },
+      "edition": {
+        "name": "Editie"
+      }
+    }
+  }
+}

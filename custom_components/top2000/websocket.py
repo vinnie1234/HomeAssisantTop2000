@@ -1,0 +1,123 @@
+"""Websocket feed for the Top 2000 card.
+
+The chart has 2000 tracks, so it is only sent when the chart changes; what is playing is sent on its own, every
+time it is fetched. The statistics of a track are fetched when the card asks for them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import voluptuous as vol
+
+from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+from .const import DOMAIN, SIGNAL_READY
+from .errors import Top2000Error
+from .history import summarize, with_edition
+from .payload import edition_payload, history_payload, now_playing_payload
+from .runtime import Top2000Runtime
+
+KIND_CHART = "chart"
+KIND_NOW_PLAYING = "now_playing"
+
+
+def _loaded_runtime(hass: HomeAssistant) -> Top2000Runtime | None:
+    # SETUP_IN_PROGRESS: SIGNAL_READY is sent before Home Assistant marks the entry LOADED
+    active = (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS)
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state in active:
+            return getattr(entry, "runtime_data", None)
+    return None
+
+
+@callback
+def async_register_websocket(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, ws_subscribe)
+    websocket_api.async_register_command(hass, ws_track_history)
+
+
+def _send_on_update(
+    connection: websocket_api.ActiveConnection, msg_id: int, runtime: Top2000Runtime
+) -> Callable[[], None]:
+    """Send the chart and what is playing now and after every update; returns what stops it."""
+
+    @callback
+    def _send_chart() -> None:
+        payload = {"kind": KIND_CHART, **edition_payload(runtime.chart.data)}
+        connection.send_message(websocket_api.event_message(msg_id, payload))
+
+    @callback
+    def _send_now_playing() -> None:
+        payload = {"kind": KIND_NOW_PLAYING, **now_playing_payload(runtime.now_playing.data)}
+        connection.send_message(websocket_api.event_message(msg_id, payload))
+
+    stop_chart = runtime.chart.async_add_listener(_send_chart)
+    stop_now_playing = runtime.now_playing.async_add_listener(_send_now_playing)
+    _send_chart()
+    _send_now_playing()
+
+    @callback
+    def _stop() -> None:
+        stop_chart()
+        stop_now_playing()
+
+    return _stop
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
+@callback
+def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    stop_sending: Callable[[], None] | None = None
+
+    @callback
+    def _attach() -> None:
+        # Also runs when the integration is reloaded (options changed): the old
+        # runtime is gone, so move this subscription to the new one.
+        nonlocal stop_sending
+        if stop_sending:
+            stop_sending()
+            stop_sending = None
+        runtime = _loaded_runtime(hass)
+        if runtime is not None:
+            stop_sending = _send_on_update(connection, msg["id"], runtime)
+
+    unsubscribe_signal = async_dispatcher_connect(hass, SIGNAL_READY, _attach)
+
+    @callback
+    def _unsubscribe() -> None:
+        unsubscribe_signal()
+        if stop_sending:
+            stop_sending()
+
+    connection.subscriptions[msg["id"]] = _unsubscribe
+    connection.send_result(msg["id"])
+    _attach()
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/track_history", vol.Required("position"): vol.All(int, vol.Range(min=1))}
+)
+@websocket_api.async_response
+async def ws_track_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """How the track at this position of the edition on show did in the editions."""
+    runtime = _loaded_runtime(hass)
+    edition = runtime.chart.data if runtime else None
+    if edition is None:
+        connection.send_error(msg["id"], "not_ready", "The Top 2000 is not loaded yet")
+        return
+    track = next((track for track in edition.tracks if track.position == msg["position"]), None)
+    if track is None:
+        connection.send_error(msg["id"], "not_found", f"There is no position {msg['position']} in the Top 2000")
+        return
+
+    try:
+        remembered = await runtime.history.async_get(track.history_path, edition_year=edition.year)
+    except Top2000Error as err:
+        connection.send_error(msg["id"], "history_unavailable", str(err))
+        return
+    history = with_edition(remembered, edition.year, track.position)
+    connection.send_result(msg["id"], history_payload(history, summarize(history)))

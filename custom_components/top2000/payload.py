@@ -1,0 +1,75 @@
+"""What the Top 2000 card receives over the websocket. Plain data in, JSON-ready dicts out."""
+
+from __future__ import annotations
+
+from .models import Edition, HistorySummary, NowPlaying, PlayedTrack, Track, TrackHistory, YearPosition
+
+
+def edition_payload(edition: Edition | None) -> dict:
+    if edition is None:
+        return {"edition": None}
+    return {
+        "edition": {
+            "year": edition.year,
+            "active": edition.active,
+            "excel_url": edition.excel_url,
+            "pdf_url": edition.pdf_url,
+            "tracks": [_track_payload(track) for track in edition.tracks],
+        }
+    }
+
+
+def now_playing_payload(now_playing: NowPlaying | None) -> dict:
+    if now_playing is None:
+        return {"current": None, "recent": []}
+    current = now_playing.current
+    return {
+        "current": _played_payload(current) if current else None,
+        "recent": [_played_payload(played) for played in now_playing.recent],
+    }
+
+
+def history_payload(history: TrackHistory, summary: HistorySummary) -> dict:
+    return {
+        "release_year": history.release_year,
+        "years": [_year_payload(entry) for entry in history.years],
+        "summary": {
+            "editions": summary.editions,
+            "appearances": summary.appearances,
+            "best": _year_payload(summary.best) if summary.best else None,
+            "worst": _year_payload(summary.worst) if summary.worst else None,
+            "average_position": summary.average_position,
+            "first_year": summary.first_year,
+        },
+    }
+
+
+def _track_payload(track: Track) -> dict:
+    return {
+        "position": track.position,
+        "previous": track.previous_position,
+        "change": track.change,
+        "movement": track.movement,
+        "artist": track.artist,
+        "title": track.title,
+        "cover": track.cover_url,
+        "broadcast": track.broadcast_time.isoformat() if track.broadcast_time else None,
+    }
+
+
+def _played_payload(played: PlayedTrack) -> dict:
+    # The card has the whole chart, so the position is enough to find the rest
+    top2000_track = played.top2000_track
+    return {
+        "artist": played.artist,
+        "title": played.title,
+        "started": played.started.isoformat(),
+        "ended": played.ended.isoformat(),
+        "image": played.image_url,
+        "spotify": played.spotify_url,
+        "position": top2000_track.position if top2000_track else None,
+    }
+
+
+def _year_payload(entry: YearPosition) -> dict:
+    return {"year": entry.year, "position": entry.position}

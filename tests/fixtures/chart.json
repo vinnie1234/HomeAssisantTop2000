@@ -1,0 +1,240 @@
+{
+ "chartDate": "2025-12-25 00:00:00",
+ "editionIsActive": false,
+ "downloadUrls": {
+  "excelUrl": "https://cms-assets.nporadio.nl/npoRadio2/TOP2000-2025.xls?v=1765830938",
+  "pdfUrl": "https://cms-assets.nporadio.nl/npoRadio2/NPO-Radio-2-Top-2000-2025.pdf?v=1765831780"
+ },
+ "slug": "npo-radio-2-top-2000-van-2025-12-25",
+ "positions": [
+  {
+   "broadcastTime": "2025-12-31T23:51:03+01:00",
+   "broadcastTimeFormatted": "woensdag 31 dec 2025 23:00 - 00:00 uur",
+   "broadcastUnixTime": 1767221463000,
+   "id": "0f4a6491-8557-451b-80cb-1f3a67978bbe",
+   "position": {
+    "current": 1,
+    "label": "—",
+    "previous": 1,
+    "type": "stale"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "Queen",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/c1fdce4c-7d9b-4664-90f1-bb6c94c36286__Bohemian-Rhapsody.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/0f4a6491-8557-451b-80cb-1f3a67978bbe/bohemian-rhapsody",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/queen/bohemian-rhapsody",
+    "id": "0f4a6491-8557-451b-80cb-1f3a67978bbe",
+    "isAvailable": true,
+    "previewUrl": "https://assets.stemtool.npox.nl/audio/91733/696939b18f53877d141e4d52fea4c8c3.mp3?v=1730473121",
+    "title": "Bohemian Rhapsody"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-31T23:45:27+01:00",
+   "broadcastTimeFormatted": "woensdag 31 dec 2025 23:00 - 00:00 uur",
+   "broadcastUnixTime": 1767221127000,
+   "id": "a0e19ce2-8611-4815-b2ee-071bc6f9f58b",
+   "position": {
+    "current": 2,
+    "label": "+3",
+    "previous": 5,
+    "type": "risen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "Billy Joel",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/127133aa-01dc-4340-a43b-0ec048c577dc__Piano-Man.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/a0e19ce2-8611-4815-b2ee-071bc6f9f58b/piano-man",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/billy-joel/piano-man",
+    "id": "a0e19ce2-8611-4815-b2ee-071bc6f9f58b",
+    "isAvailable": true,
+    "previewUrl": "https://p.scdn.co/mp3-preview/54682172a43fb85c11b29f807f9ced0dcd3b9dc0?cid=e10971e8edab41f8b0986464de19b8f3",
+    "title": "Piano Man"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-30T14:46:58+01:00",
+   "broadcastTimeFormatted": "dinsdag 30 dec 2025 14:00 - 15:00 uur",
+   "broadcastUnixTime": 1767102418000,
+   "id": "291648f8-483d-4dff-aa88-ff98f5d5e7ea",
+   "position": {
+    "current": 348,
+    "label": "+48",
+    "previous": 396,
+    "type": "risen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "The Scene",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/56128b62-e8af-4746-a765-f8e35dfdd037__Blauw.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/291648f8-483d-4dff-aa88-ff98f5d5e7ea/blauw",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/the-scene/blauw",
+    "id": "291648f8-483d-4dff-aa88-ff98f5d5e7ea",
+    "isAvailable": true,
+    "previewUrl": "https://assets.stemtool.npox.nl/audio/7591/c-fd5bc14400a124f4db78e96a0b8945af-4.mp3?v=1726670799",
+    "title": "Blauw"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-27T23:23:11+01:00",
+   "broadcastTimeFormatted": "zaterdag 27 dec 2025 23:00 - 00:00 uur",
+   "broadcastUnixTime": 1766874191000,
+   "id": "dda25d31-1fe3-40b9-9825-6e530221a156",
+   "position": {
+    "current": 1098,
+    "label": "+171",
+    "previous": 1269,
+    "type": "risen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "Alice In Chains",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/e7da70d5-36a3-4751-b53b-0b4b1518c94b__Would.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/dda25d31-1fe3-40b9-9825-6e530221a156/rooster",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/alice-in-chains/rooster-albumversie",
+    "id": "dda25d31-1fe3-40b9-9825-6e530221a156",
+    "isAvailable": true,
+    "previewUrl": "https://p.scdn.co/mp3-preview/28ceb0383cd9710e7e01f7a8fafd0c6e84973c5a?cid=e10971e8edab41f8b0986464de19b8f3",
+    "title": "Rooster (Albumversie)"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-27T03:52:06+01:00",
+   "broadcastTimeFormatted": "zaterdag 27 dec 2025 03:00 - 04:00 uur",
+   "broadcastUnixTime": 1766803926000,
+   "id": "01978b6d-e6ea-72e4-b798-2d51f4883f84",
+   "position": {
+    "current": 1334,
+    "label": "-418",
+    "previous": 916,
+    "type": "fallen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "Harry Styles",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/02e59516-9a81-4074-a948-dee4ec4ce240__01-harry-styles-press-golden-billboard-1548-1603729502-1024x677.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/01978b6d-e6ea-72e4-b798-2d51f4883f84/golden",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/harry-styles/golden",
+    "id": "01978b6d-e6ea-72e4-b798-2d51f4883f84",
+    "isAvailable": true,
+    "previewUrl": null,
+    "title": "Golden"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-27T01:35:45+01:00",
+   "broadcastTimeFormatted": "zaterdag 27 dec 2025 01:00 - 02:00 uur",
+   "broadcastUnixTime": 1766795745000,
+   "id": "789a8b36-cfc7-4706-9478-08ba62b51241",
+   "position": {
+    "current": 1363,
+    "label": "-184",
+    "previous": 1179,
+    "type": "fallen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "Queen",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/752b1945-5e41-4d14-8597-6afaa0a48f1a__I-Want-It-All.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/789a8b36-cfc7-4706-9478-08ba62b51241/i-want-it-all",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/queen/i-want-it-all",
+    "id": "789a8b36-cfc7-4706-9478-08ba62b51241",
+    "isAvailable": true,
+    "previewUrl": "https://assets.stemtool.npox.nl/audio/43012/1f89c702e271ba0d4981e85178c44d54.mp3?v=1729611835",
+    "title": "I Want It All"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-26T18:25:44+01:00",
+   "broadcastTimeFormatted": "vrijdag 26 dec 2025 18:00 - 19:00 uur",
+   "broadcastUnixTime": 1766769944000,
+   "id": "21726275-a717-4f89-88fa-d9efa7199ec5",
+   "position": {
+    "current": 1459,
+    "label": "-140",
+    "previous": 1319,
+    "type": "fallen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "The Communards & Sarah Jane Morris",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/7933ea8e-0904-4823-a3e3-a8319c3e48e6__So-Cold-The-Night.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/21726275-a717-4f89-88fa-d9efa7199ec5/dont-leave-me-this-way",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/the-communards-sarah-jane-morris/dont-leave-me-this-way",
+    "id": "21726275-a717-4f89-88fa-d9efa7199ec5",
+    "isAvailable": true,
+    "previewUrl": "https://assets.stemtool.npox.nl/audio/44356/a8d376e6d70faa12d3608c5a13cae136.mp3?v=1729612281",
+    "title": "Don't Leave Me This Way"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-25T23:41:17+01:00",
+   "broadcastTimeFormatted": "donderdag 25 dec 2025 23:00 - 00:00 uur",
+   "broadcastUnixTime": 1766702477000,
+   "id": "9f7dd012-e86a-4b90-81e5-884ea2269424",
+   "position": {
+    "current": 1697,
+    "label": "-266",
+    "previous": 1431,
+    "type": "fallen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "Stevie Wonder",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/d73a4e61-5cfd-44c5-876f-5a076fca0622__I-Wish.jpg?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/9f7dd012-e86a-4b90-81e5-884ea2269424/i-wish",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/stevie-wonder/i-wish",
+    "id": "9f7dd012-e86a-4b90-81e5-884ea2269424",
+    "isAvailable": true,
+    "previewUrl": null,
+    "title": "I Wish"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-25T13:17:02+01:00",
+   "broadcastTimeFormatted": "donderdag 25 dec 2025 13:00 - 14:00 uur",
+   "broadcastUnixTime": 1766665022000,
+   "id": "019869d6-bcba-70de-a02f-075581f11c97",
+   "position": {
+    "current": 1829,
+    "label": "Nieuw",
+    "previous": 0,
+    "type": "new"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "HUNTR/X",
+    "coverUrl": "https://npo-artistdb.b-cdn.net/images/Huntr-x_-_Golden.png?aspect_ratio=501%3A500&width=500&height=500",
+    "detailUrl": "/muziek/nummers/019869d6-bcba-70de-a02f-075581f11c97/golden",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/huntrx/golden",
+    "id": "019869d6-bcba-70de-a02f-075581f11c97",
+    "isAvailable": true,
+    "previewUrl": null,
+    "title": "Golden"
+   }
+  },
+  {
+   "broadcastTime": "2025-12-25T00:02:00+01:00",
+   "broadcastTimeFormatted": "donderdag 25 dec 2025 00:00 - 01:00 uur",
+   "broadcastUnixTime": 1766617320000,
+   "id": "222e3387-d76e-490e-a615-b15125d3b45b",
+   "position": {
+    "current": 2000,
+    "label": "-15",
+    "previous": 1985,
+    "type": "fallen"
+   },
+   "totalPositions": 1,
+   "track": {
+    "artist": "Pink Floyd",
+    "coverUrl": "https://i.scdn.co/image/ab67616d0000b273288d32d88a616b9a278ddc07",
+    "historyUrl": "/top2000/statistieken/door-de-jaren-heen/pink-floyd/run-like-hell",
+    "id": "222e3387-d76e-490e-a615-b15125d3b45b",
+    "isAvailable": false,
+    "previewUrl": "https://p.scdn.co/mp3-preview/dacfa559d9d31b5ab8d19d1472ce353b7a06bc49?cid=19f7f13455664bcab5373cb63d176694",
+    "title": "Run Like Hell"
+   }
+  }
+ ]
+}

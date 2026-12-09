@@ -1,0 +1,23 @@
+{
+  "domain": "top2000",
+  "name": "NPO Radio 2 Top 2000",
+  "categories": [
+    "media_entertainment.music_radio_services"
+  ],
+  "codeowners": [
+    "@vinnie1234"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/vinnie1234/HomeAssisantTop2000",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/vinnie1234/HomeAssisantTop2000/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

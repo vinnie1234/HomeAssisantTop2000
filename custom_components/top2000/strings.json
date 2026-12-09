@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up the Top 2000",
+        "description": "The Top 2000 of NPO Radio 2: the full chart, statistics per track and what is playing now.",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "How often what is playing now is fetched. The chart itself is refreshed every hour."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Top 2000",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "How often what is playing now is fetched. The chart itself is refreshed every hour."
+        }
+      }
+    }
+  },
+  "entity": {
+    "media_player": {
+      "now_playing": {
+        "name": "Now playing"
+      }
+    },
+    "sensor": {
+      "now_playing_position": {
+        "name": "Position of the playing track"
+      },
+      "edition": {
+        "name": "Edition"
+      }
+    }
+  }
+}
