@@ -2,7 +2,8 @@
  * Top 2000 card
  *
  * The NPO Radio 2 Top 2000: what is playing now, the whole chart (with search, filters and sorting) and
- * the statistics of a track: its position in every edition since 1999.
+ * the statistics of a track: its position in every edition since 1999. The tracks a person voted for can be
+ * marked, and are collected on their own tab.
  *
  *   type: custom:top2000-card
  *   height: 560     # height of the list in px (optional)
@@ -12,7 +13,14 @@
 
 const SUBSCRIBE = "top2000/subscribe";
 const TRACK_HISTORY = "top2000/track_history";
+const ADD_VOTE = "top2000/add_vote";
+const REMOVE_VOTE = "top2000/remove_vote";
 const PAGE_SIZE = 100;
+
+const VOTE_ERRORS = {
+  unknown_person: "Deze persoon bestaat niet (meer) in Home Assistant.",
+  not_found: "Dit nummer staat niet in de lijst, er kan niet op gestemd zijn.",
+};
 
 const FILTERS = [
   { id: "all", label: "Alles", test: () => true },
@@ -137,6 +145,28 @@ const STYLE = `
   .now-position .move, .detail-pos .move { min-width: 0; text-align: left; }
   .rows-end { padding: 12px 16px; text-align: center; font-size: 13px; color: var(--secondary-text-color); }
 
+  .avatar { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+    border-radius: 50%; overflow: hidden; border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+    color: var(--primary-text-color); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .avatar img.broken { visibility: hidden; }
+  .voters { flex: none; display: flex; align-items: center; gap: 4px; color: var(--primary-color); font-size: 13px; }
+  .voters .avatar + .avatar { margin-left: -8px; }
+  .voters .more { margin-left: 2px; font-size: 12px; font-weight: 700; }
+  .now-votes { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--primary-color); }
+
+  .person-head { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 16px 6px; font-size: 15px; font-weight: 600; }
+  .person-head .avatar { width: 30px; height: 30px; font-size: 13px; }
+  .person-head .muted { font-size: 13px; font-weight: 400; }
+  .vote-box { margin-top: 16px; padding: 12px; border-radius: 10px; background: var(--secondary-background-color); }
+  .vote-title { font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--secondary-text-color); }
+  .vote-people { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .vote-box .chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; background: var(--card-background-color); }
+  .vote-box .chip .mark { color: var(--primary-color); }
+  .vote-box .chip[disabled] { opacity: .6; cursor: progress; }
+  .vote-hint { margin-top: 8px; font-size: 12px; color: var(--secondary-text-color); }
+  .vote-error { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--error-color, #d32f2f); }
+
   .status { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 16px; text-align: center;
     color: var(--secondary-text-color); }
   .status.error { color: var(--error-color, #d32f2f); }
@@ -203,6 +233,16 @@ function cover(url) {
   const src = safeUrl(url);
   return `<span class="cover">${src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : ""}</span>`;
 }
+
+/** A picture of a person is an address on this Home Assistant or on https. */
+const safePicture = (url) => (typeof url === "string" && (url.startsWith("https://") || (url.startsWith("/") && !url.startsWith("//"))) ? esc(url) : "");
+
+/** "person.anna_de_vries" -> "Anna De Vries", for a person that is not (any more) a person of Home Assistant. */
+const nameFromId = (id) =>
+  id.split(".")[1].replace(/_/g, " ").replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+
+/** Names as a sentence: "Anna", "Anna en Bram", "Anna, Bram en Cor". */
+const joinNames = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`);
 
 /** The smallest "round" axis maximum that holds the worst position. */
 function axisMaximum(worst) {
@@ -272,6 +312,9 @@ class Top2000Card extends HTMLElement {
     this._shown = 0;
     this._selected = null;
     this._histories = new Map(); // position -> { status: "loading" | "error" | "ready", data }
+    this._votes = new Map(); // person (entity id) -> positions of the tracks the person voted for
+    this._votersByPosition = new Map(); // position -> persons (entity ids) who voted for it
+    this._voteError = null;
     this._failed = false;
     // A cover that cannot be loaded leaves its grey square; load errors do not bubble, so listen while capturing
     this.shadowRoot.addEventListener("error", (event) => event.target.tagName === "IMG" && event.target.classList.add("broken"), true);
@@ -335,6 +378,37 @@ class Top2000Card extends HTMLElement {
   _onEvent(event) {
     if (event.kind === "chart") this._onChart(event.edition);
     else if (event.kind === "now_playing") this._onNowPlaying(event);
+    else if (event.kind === "votes") this._onVotes(event.votes);
+  }
+
+  _onVotes(votes) {
+    const previousKey = this._nowKey();
+    this._votes = new Map(Object.entries(votes));
+    this._votersByPosition = new Map();
+    for (const [person, positions] of this._votes) {
+      for (const position of positions) this._votersByPosition.set(position, [...(this._votersByPosition.get(position) ?? []), person]);
+    }
+    for (const persons of this._votersByPosition.values()) persons.sort((a, b) => this._person(a).name.localeCompare(this._person(b).name, "nl"));
+    if (this._nowKey() !== previousKey) this._renderNow(); // the track that plays got or lost a vote
+    this._refreshBody();
+  }
+
+  /** A person as the card shows them. Not found in Home Assistant (anymore): the name is made from the id. */
+  _person(id) {
+    const state = this._hass?.states?.[id];
+    return { id, name: state?.attributes?.friendly_name ?? nameFromId(id), picture: safePicture(state?.attributes?.entity_picture) };
+  }
+
+  /** The persons of Home Assistant, by name: the ones a vote can be given to. */
+  _persons() {
+    return Object.keys(this._hass?.states ?? {})
+      .filter((id) => id.startsWith("person."))
+      .map((id) => this._person(id))
+      .sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  }
+
+  _votedBy(position) {
+    return this._votersByPosition.get(position) ?? [];
   }
 
   _onChart(edition) {
@@ -363,7 +437,7 @@ class Top2000Card extends HTMLElement {
   _nowKey() {
     if (!this._nowReceived) return "nothing yet";
     const current = this._isPlaying() ? this._now.current : null;
-    if (current) return `${current.started}|${current.artist}|${current.title}|${current.position}`;
+    if (current) return `${current.started}|${current.artist}|${current.title}|${current.position}|${this._votedBy(current.position)}`;
     return `idle|${this._now.recent[0]?.started}`; // the idle block names the track that played last
   }
 
@@ -405,6 +479,7 @@ class Top2000Card extends HTMLElement {
         <div class="tabs" role="tablist">
           <button class="tab" role="tab" data-tab="list" type="button">Lijst</button>
           <button class="tab" role="tab" data-tab="recent" type="button">Gedraaid</button>
+          <button class="tab" role="tab" data-tab="votes" type="button">Stemmen</button>
         </div>
         <div class="toolbar">
           <label class="search">
@@ -441,10 +516,7 @@ class Top2000Card extends HTMLElement {
     this._el.tabs.addEventListener("click", (event) => {
       const tab = event.target.closest("[data-tab]");
       if (!tab) return;
-      this._tab = tab.dataset.tab;
-      this._selected = null;
-      this._renderTabs();
-      this._renderBody();
+      this._showTab(tab.dataset.tab);
     });
     this._el.input.addEventListener("input", () => {
       this._query = this._el.input.value;
@@ -478,8 +550,45 @@ class Top2000Card extends HTMLElement {
     if (event.target.closest(".back")) return this._closeTrack();
     if (event.target.closest(".retry")) return this._retryHistory();
     if (event.target.closest(".reset")) return this._resetSearch();
+    const person = event.target.closest("[data-vote]");
+    if (person) return this._toggleVote(person.dataset.vote);
+    if (event.target.closest(".to-list")) return this._showTab("list");
     const row = event.target.closest("[data-position]");
     if (row) this._openTrack(Number(row.dataset.position));
+  }
+
+  _showTab(tab) {
+    this._tab = tab;
+    this._selected = null;
+    this._renderTabs();
+    this._renderBody({ toTop: true });
+  }
+
+  /** Draw the body again where the user is: same scroll position, same focus, same page of the list. */
+  _refreshBody() {
+    const body = this._el.body;
+    const top = body.scrollTop;
+    const focused = this.shadowRoot.activeElement?.dataset?.vote;
+    this._renderBody({ shown: this._shown || PAGE_SIZE });
+    body.scrollTop = top;
+    if (focused) body.querySelector(`[data-vote="${CSS.escape(focused)}"]`)?.focus();
+  }
+
+  /** The person did (not) vote for the open track. The new votes come back over the subscription. */
+  async _toggleVote(person) {
+    if (this._voting) return; // one at a time: a second tap on the way would turn the first one back
+    this._voting = true;
+    const position = this._selected;
+    const voted = this._votedBy(position).includes(person);
+    this._voteError = null;
+    try {
+      await this._hass.connection.sendMessagePromise({ type: voted ? REMOVE_VOTE : ADD_VOTE, person, position });
+    } catch (err) {
+      this._voteError = VOTE_ERRORS[err?.code] ?? "De stem kon niet worden opgeslagen. Probeer het opnieuw.";
+      if (this._selected === position) this._refreshBody(); // show why it did not work
+    } finally {
+      this._voting = false;
+    }
   }
 
   _openTrack(position) {
@@ -487,6 +596,7 @@ class Top2000Card extends HTMLElement {
     // Remember the place in the list, so that "Terug" brings the user back to it
     this._listView = this._selected === null && this._tab === "list" ? { top: this._el.body.scrollTop, shown: this._shown } : null;
     this._selected = position;
+    this._voteError = null;
     this._renderBody({ toTop: true });
   }
 
@@ -549,10 +659,12 @@ class Top2000Card extends HTMLElement {
     if (!this._edition) return "";
     if (!track) return `<div class="now-position muted">Niet in de Top 2000 van ${this._edition.year}</div>`;
     const previous = track.previous === null ? "Nieuw in de lijst" : `Vorig jaar #${numbers.format(track.previous)}`;
+    const voters = this._votedBy(track.position).map((id) => this._person(id).name);
+    const votes = voters.length ? `<div class="now-votes"><span aria-hidden="true">♥ </span>Stem van ${esc(joinNames(voters))}</div>` : "";
     return `<div class="now-position">
         <span class="big">#${numbers.format(track.position)}</span>${moveBadge(track)}
         <span class="muted">${previous}</span>
-      </div>`;
+      </div>${votes}`;
   }
 
   _playingHtml() {
@@ -625,6 +737,7 @@ class Top2000Card extends HTMLElement {
     else if (!this._edition) body.innerHTML = this._statusHtml("De Top 2000 is nog niet beschikbaar.");
     else if (this._selected !== null) body.innerHTML = this._detailHtml(this._byPosition.get(this._selected));
     else if (this._tab === "recent") body.innerHTML = this._recentHtml();
+    else if (this._tab === "votes") body.innerHTML = this._votesHtml();
     else this._renderList(shown);
     if (toTop) body.scrollTop = 0;
     if (this._selected !== null) this._ensureHistory();
@@ -638,14 +751,29 @@ class Top2000Card extends HTMLElement {
 
   /* ---------- the list ---------- */
 
-  _rowHtml(track) {
+  /** The persons who voted for a track, as a mark in a row. Nothing when nobody did. */
+  _votersHtml(position) {
+    const voters = this._votedBy(position).map((id) => this._person(id));
+    if (!voters.length) return "";
+    const shown = voters.slice(0, 3).map((person) => this._avatarHtml(person)).join("");
+    const more = voters.length > 3 ? `<span class="more" aria-hidden="true">+${voters.length - 3}</span>` : "";
+    return `<span class="voters" role="img" aria-label="Stem van ${esc(joinNames(voters.map((person) => person.name)))}">` +
+      `<span aria-hidden="true">♥</span>${shown}${more}</span>`;
+  }
+
+  _avatarHtml(person) {
+    const picture = person.picture ? `<img src="${person.picture}" alt="" loading="lazy" decoding="async">` : "";
+    return `<span class="avatar" aria-hidden="true">${esc(Array.from(person.name)[0] ?? "?")}${picture}</span>`;
+  }
+
+  _rowHtml(track, { voters = true } = {}) {
     const playing = this._isPlaying() && this._now.current.position === track.position;
     const equalizer = playing ? `<span class="equalizer" role="img" aria-label="Speelt nu"><i></i><i></i><i></i></span>` : "";
     return `<button class="row${playing ? " playing" : ""}" type="button" data-position="${track.position}">
         <span class="pos">${numbers.format(track.position)}</span>
         ${cover(track.cover)}
         <span class="text"><span class="title">${esc(track.title)}</span><span class="artist">${esc(track.artist)}</span></span>
-        ${equalizer}${moveBadge(track)}
+        ${voters ? this._votersHtml(track.position) : ""}${equalizer}${moveBadge(track)}
       </button>`;
   }
 
@@ -696,7 +824,7 @@ class Top2000Card extends HTMLElement {
       const inner = `<span class="time">${clock.format(new Date(played.started))}</span>
           ${cover(played.image)}
           <span class="text"><span class="title">${esc(played.title)}</span><span class="artist">${esc(played.artist)}</span></span>
-          ${track ? `<span class="pos">#${numbers.format(track.position)}</span>${moveBadge(track)}` : `<span class="move same">Niet in de lijst</span>`}`;
+          ${track ? `${this._votersHtml(track.position)}<span class="pos">#${numbers.format(track.position)}</span>${moveBadge(track)}` : `<span class="move same">Niet in de lijst</span>`}`;
       return track
         ? `<button class="row" type="button" data-position="${track.position}">${inner}</button>`
         : `<div class="row static">${inner}</div>`;
@@ -734,8 +862,47 @@ class Top2000Card extends HTMLElement {
             <div class="detail-facts">${this._factsHtml(track, history)}</div>
           </div>
         </div>
+        ${this._voteBoxHtml(track.position)}
         ${this._historyHtml(history)}
       </div>`;
+  }
+
+  /** One button per person of Home Assistant: pressed when the person voted for this track. */
+  _voteBoxHtml(position) {
+    const persons = this._persons();
+    const voted = this._votedBy(position);
+    const chips = persons.map((person) => {
+      const pressed = voted.includes(person.id);
+      return `<button class="chip" type="button" data-vote="${esc(person.id)}" aria-pressed="${pressed}">${this._avatarHtml(person)}` +
+        `${esc(person.name)}${pressed ? `<span class="mark" aria-hidden="true">♥</span>` : ""}</button>`;
+    });
+    const unknown = voted.filter((id) => !persons.some((person) => person.id === id)); // a person that was removed
+    const gone = unknown.map((id) => this._person(id)).map(
+      (person) => `<button class="chip" type="button" data-vote="${esc(person.id)}" aria-pressed="true">${this._avatarHtml(person)}${esc(person.name)}<span class="mark" aria-hidden="true">♥</span></button>`,
+    );
+    const body = persons.length || gone.length
+      ? `<div class="vote-people">${[...chips, ...gone].join("")}</div><div class="vote-hint">Tik op een naam om een stem toe te voegen of weg te halen.</div>`
+      : `<div class="vote-hint">Er zijn geen personen in Home Assistant. Maak er een aan via Instellingen &rarr; Personen.</div>`;
+    const error = this._voteError ? `<div class="vote-error" role="alert">${esc(this._voteError)}</div>` : "";
+    return `<div class="vote-box"><div class="vote-title">Gestemd door</div>${body}${error}</div>`;
+  }
+
+  /* ---------- the votes ---------- */
+
+  _votesHtml() {
+    const voting = [...this._votes.keys()].map((id) => this._person(id)).sort((a, b) => a.name.localeCompare(b.name, "nl"));
+    if (!voting.length) {
+      return `<div class="status"><span>Nog geen stemmen. Open een nummer in de lijst en kies bij "Gestemd door" wie erop gestemd heeft.</span>` +
+        `<button class="btn to-list" type="button">Naar de lijst</button></div>`;
+    }
+    return voting.map((person) => {
+      const tracks = this._votes.get(person.id).map((position) => this._byPosition.get(position)).filter(Boolean);
+      const best = tracks.length ? `, hoogste notering #${numbers.format(Math.min(...tracks.map((track) => track.position)))}` : "";
+      return `<section aria-label="Stemmen van ${esc(person.name)}">` +
+        `<h3 class="person-head">${this._avatarHtml(person)}<span>${esc(person.name)}</span>` +
+        `<span class="muted">${plural(tracks.length, "nummer", "nummers")}${best}</span></h3>` +
+        `<div class="rows">${tracks.map((track) => this._rowHtml(track, { voters: false })).join("")}</div></section>`;
+    }).join("");
   }
 
   /** The width the chart is drawn at: the card without the padding of the detail view. */

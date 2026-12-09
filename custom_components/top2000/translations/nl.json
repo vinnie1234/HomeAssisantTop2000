@@ -5,9 +5,11 @@
         "title": "Top 2000 instellen",
         "description": "De Top 2000 van NPO Radio 2: de hele lijst, statistieken per nummer en wat er nu gedraaid wordt.",
         "data": {
+          "edition": "Editie",
           "scan_interval": "Verversinterval (seconden)"
         },
         "data_description": {
+          "edition": "Welke Top 2000 wordt getoond. Beide volgen zelf de kalender, je hoeft dit niet aan te passen als er een nieuw jaar begint.",
           "scan_interval": "Hoe vaak wordt opgehaald wat er nu gedraaid wordt. De lijst zelf wordt elk uur ververst."
         }
       }
@@ -18,9 +20,11 @@
       "init": {
         "title": "Top 2000",
         "data": {
+          "edition": "Editie",
           "scan_interval": "Verversinterval (seconden)"
         },
         "data_description": {
+          "edition": "Welke Top 2000 wordt getoond. Beide volgen zelf de kalender, je hoeft dit niet aan te passen als er een nieuw jaar begint.",
           "scan_interval": "Hoe vaak wordt opgehaald wat er nu gedraaid wordt. De lijst zelf wordt elk uur ververst."
         }
       }
@@ -38,6 +42,14 @@
       },
       "edition": {
         "name": "Editie"
+      }
+    }
+  },
+  "selector": {
+    "edition": {
+      "options": {
+        "this_year": "Dit jaar (die van vorig jaar tot de lijst van dit jaar gepubliceerd is)",
+        "last_year": "Vorig jaar"
       }
     }
   }

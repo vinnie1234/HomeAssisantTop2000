@@ -5,9 +5,11 @@
         "title": "Set up the Top 2000",
         "description": "The Top 2000 of NPO Radio 2: the full chart, statistics per track and what is playing now.",
         "data": {
+          "edition": "Edition",
           "scan_interval": "Refresh interval (seconds)"
         },
         "data_description": {
+          "edition": "Which Top 2000 to show. Both follow the calendar by themselves, you do not have to change this when a new year starts.",
           "scan_interval": "How often what is playing now is fetched. The chart itself is refreshed every hour."
         }
       }
@@ -18,9 +20,11 @@
       "init": {
         "title": "Top 2000",
         "data": {
+          "edition": "Edition",
           "scan_interval": "Refresh interval (seconds)"
         },
         "data_description": {
+          "edition": "Which Top 2000 to show. Both follow the calendar by themselves, you do not have to change this when a new year starts.",
           "scan_interval": "How often what is playing now is fetched. The chart itself is refreshed every hour."
         }
       }
@@ -38,6 +42,14 @@
       },
       "edition": {
         "name": "Edition"
+      }
+    }
+  },
+  "selector": {
+    "edition": {
+      "options": {
+        "this_year": "This year (last year's until this year's list is published)",
+        "last_year": "Last year"
       }
     }
   }

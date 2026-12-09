@@ -29,6 +29,11 @@ def now_playing_payload(now_playing: NowPlaying | None) -> dict:
     }
 
 
+def votes_payload(positions: dict[str, tuple[int, ...]]) -> dict:
+    """The tracks each person voted for, as their positions in the edition on show."""
+    return {"votes": {person: list(person_positions) for person, person_positions in positions.items()}}
+
+
 def history_payload(history: TrackHistory, summary: HistorySummary) -> dict:
     return {
         "release_year": history.release_year,

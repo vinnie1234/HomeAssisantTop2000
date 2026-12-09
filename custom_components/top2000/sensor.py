@@ -6,8 +6,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import Top2000ChartCoordinator, Top2000NowPlayingCoordinator
-from .entity import Top2000Entity
-from .models import Track
+from .entity import Top2000Entity, Top2000PlayingEntity
+from .vote_book import VoteBook
 
 
 async def async_setup_entry(
@@ -16,33 +16,28 @@ async def async_setup_entry(
     runtime = entry.runtime_data
     async_add_entities(
         [
-            Top2000PositionSensor(runtime.now_playing, entry),
+            Top2000PositionSensor(runtime.now_playing, entry, runtime.votes),
             Top2000EditionSensor(runtime.chart, entry),
         ]
     )
 
 
-class Top2000PositionSensor(Top2000Entity[Top2000NowPlayingCoordinator], SensorEntity):
+class Top2000PositionSensor(Top2000PlayingEntity, SensorEntity):
     """The position of the track that is playing; unknown when it is not in the Top 2000 or nothing plays."""
 
     _attr_icon = "mdi:podium"
 
-    def __init__(self, coordinator: Top2000NowPlayingCoordinator, entry: ConfigEntry) -> None:
-        super().__init__(coordinator, entry, "now_playing_position")
-
-    @property
-    def _track(self) -> Track | None:
-        current = self.coordinator.data.current
-        return current.top2000_track if current else None
+    def __init__(self, coordinator: Top2000NowPlayingCoordinator, entry: ConfigEntry, votes: VoteBook) -> None:
+        super().__init__(coordinator, entry, "now_playing_position", votes)
 
     @property
     def native_value(self) -> int | None:
-        track = self._track
+        track = self._playing_track
         return track.position if track else None
 
     @property
     def extra_state_attributes(self) -> dict:
-        track = self._track
+        track = self._playing_track
         if track is None:
             return {}
         return {
@@ -51,6 +46,7 @@ class Top2000PositionSensor(Top2000Entity[Top2000NowPlayingCoordinator], SensorE
             "previous_position": track.previous_position,
             "change": track.change,
             "movement": track.movement,
+            "voted_by": self._voted_by,
         }
 
 

@@ -33,9 +33,11 @@ async def test_subscription_sends_the_chart_and_what_is_playing(
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
     result = await client.receive_json()
     chart = (await client.receive_json())["event"]
+    votes = (await client.receive_json())["event"]
     now_playing = (await client.receive_json())["event"]
 
     assert result["success"]
+    assert votes == {"kind": "votes", "votes": {}}
     assert chart["kind"] == "chart"
     assert chart["edition"]["year"] == LAST_YEAR
     assert chart["edition"]["active"] is False
@@ -72,7 +74,7 @@ async def test_subscription_gets_what_is_playing_again_after_every_refresh(
     await setup_integration(hass)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
-    for _ in range(3):  # the result, the chart and what is playing
+    for _ in range(4):  # the result, the chart, the votes and what is playing
         await client.receive_json()
 
     freezer.tick(timedelta(minutes=10))  # the track ended

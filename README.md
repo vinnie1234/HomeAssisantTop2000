@@ -11,7 +11,19 @@ The **Top 2000** of NPO Radio 2 in Home Assistant: the whole chart, statistics p
 - **Statistics per track**: tap a track to see how it did in every edition since 1999, as a chart with the best, worst and average position.
 - **Now playing**: the track that is on the radio, with its position in the chart. Tracks that are not in the Top 2000 are shown as such.
 - **Recently played**: the last tracks, each linked to its place in the chart.
-- **Next year without changes**: the newest published edition is detected by itself (see [Editions](#editions)).
+- **Your votes**: mark the tracks a person voted for. Only tracks that are in the list can be added, and you see at once when one of them is on the radio (see [Votes](#votes)).
+- **This year or last year**: choose which edition you want to see. The right year is picked by itself, also when a new year starts (see [Editions](#editions)).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The list with what is playing now](docs/screenshots/list.jpg) | ![Statistics of a track and who voted for it](docs/screenshots/detail.jpg) |
+| *The list: what is playing now, search, filters and the people who voted for a track* | *A track: the position in every edition, and who voted for it* |
+| ![The votes per person](docs/screenshots/votes.jpg) | ![Dark theme](docs/screenshots/dark.jpg) |
+| *The tracks each person voted for, with their position in the list* | *The recently played tracks in a dark theme* |
+
+*Screenshots use the real list of 2025 in a test page. The people and their votes are made up, what is playing is a moment of the radio that is played again, and only the statistics of #1 are real. The layout in Home Assistant follows your theme.*
 
 > This is an unofficial integration. It is not made by or affiliated with NPO or NPO Radio 2. It reads the public data that nporadio2.nl itself uses; see [Data source](#data-source).
 
@@ -43,9 +55,10 @@ When adding the integration (and later via **Configure**) you choose:
 
 | Option | Choices |
 |---|---|
+| Edition | **This year** (default): the newest edition, so last year's list until this year's is published. Or **Last year**: always the list of the year before this one. See [Editions](#editions). |
 | Refresh interval | 15 - 300 seconds (default 30). How often what is playing now is fetched. The chart itself is refreshed every hour. |
 
-Changing the option reloads the integration. Only one Top 2000 can be added.
+Changing an option reloads the integration. Only one Top 2000 can be added.
 
 ## Dashboard card
 
@@ -61,14 +74,31 @@ The text on the card is in Dutch. If the card does not show up in the list, relo
 |---|---|
 | `height` | Height of the list in pixels (default `560`) |
 
-The card has two tabs:
+The card has three tabs:
 
 - **Lijst** shows the full list. Search on title, artist or position, filter on *Nieuw* / *Stijgers* / *Dalers*, and sort on position, artist, title or the biggest risers and fallers. The list loads 100 tracks at a time. Tap a track for its statistics.
 - **Gedraaid** shows the last 50 tracks that were played. A track that is in the Top 2000 opens its statistics.
+- **Stemmen** shows, per person, the tracks they voted for. See [Votes](#votes).
 
-The block at the top shows what is playing now, with a progress bar, the position in the chart, last year's position and a link to Spotify. When nothing plays (news, a presenter) it says so and shows the track that played last.
+The block at the top shows what is playing now, with a progress bar, the position in the chart, last year's position and a link to Spotify. When someone voted for the track it says so ("Stem van Anna"). When nothing plays (news, a presenter) it says so and shows the track that played last.
 
 The card follows your Home Assistant theme, including dark mode. Rows and buttons can be reached with the keyboard, and the chart has a text description for screen readers.
+
+## Votes
+
+Keep track of the tracks you (or someone in the house) voted for in the Top 2000, and see how they ended up in the list.
+
+1. Open a track in the card (tap it in the list).
+2. Under **Gestemd door** tap the name of a person to add the vote. Tap it again to remove it.
+3. The track now has a mark in the list, and all tracks of a person are together on the **Stemmen** tab, with their position.
+
+- A person is a person of Home Assistant (**Settings → People**). Create a person there first if you want to use someone who is not in the list.
+- Only tracks that are in the list of the edition on show can get a vote. That is also checked by the integration itself, not only by the card.
+- Votes belong to an edition. When a new edition is shown it starts without votes, and the votes of the earlier edition are kept for when you show that edition again.
+- Everyone who can open the card can add and remove votes.
+- The votes are saved by Home Assistant (in `.storage/top2000.votes`), so they stay when Home Assistant restarts or the integration is reloaded. They are removed together with the integration.
+
+Automations can use the votes too: see the attribute `voted_by` of the entities below.
 
 ## Entities
 
@@ -76,8 +106,8 @@ All entities belong to one device, **Top 2000**.
 
 | Entity | Description |
 |---|---|
-| `media_player.top_2000_now_playing` | `playing` while a track plays, `idle` in between. Title, artist, cover, duration and position are filled in. It has no controls. Attributes: `top2000_position` (empty when the track is not in the chart) and `spotify_url` |
-| `sensor.top_2000_position_of_the_playing_track` | The position of the track that is playing. Unknown when nothing plays or the track is not in the chart. Attributes: `artist`, `title`, `previous_position`, `change` (places gained, negative when lost) and `movement` (`new`, `risen`, `fallen` or `stale`) |
+| `media_player.top_2000_now_playing` | `playing` while a track plays, `idle` in between. Title, artist, cover, duration and position are filled in. It has no controls. Attributes: `top2000_position` (empty when the track is not in the chart), `voted_by` (the persons who voted for the track, as entity ids) and `spotify_url` |
+| `sensor.top_2000_position_of_the_playing_track` | The position of the track that is playing. Unknown when nothing plays or the track is not in the chart. Attributes: `artist`, `title`, `previous_position`, `change` (places gained, negative when lost), `movement` (`new`, `risen`, `fallen` or `stale`) and `voted_by` |
 | `sensor.top_2000_edition` | The year of the edition that is loaded. Attributes: `active` (the edition is being broadcast), `tracks`, `excel_url` and `pdf_url` |
 
 The entity ids can differ if you renamed the device or an entity.
@@ -121,6 +151,27 @@ actions:
         {{ trigger.to_state.attributes.artist }} - {{ trigger.to_state.attributes.title }}
 ```
 
+**Tell a person when a track they voted for is on the radio:**
+
+```yaml
+alias: "Top 2000: a track Anna voted for"
+triggers:
+  - trigger: state
+    entity_id: sensor.top_2000_position_of_the_playing_track
+conditions:
+  - condition: template
+    value_template: "{{ 'person.anna' in trigger.to_state.attributes.voted_by | default([]) }}"
+actions:
+  - action: notify.notify
+    data:
+      title: "Your track is on!"
+      message: >
+        #{{ trigger.to_state.state }}:
+        {{ trigger.to_state.attributes.artist }} - {{ trigger.to_state.attributes.title }}
+```
+
+Replace `person.anna` with the entity id of the person.
+
 **Do something while the Top 2000 is on the radio:**
 
 ```yaml
@@ -137,7 +188,14 @@ Tip: you can test a template first under **Developer tools → Template**.
 
 The chart of a new edition only exists once NPO has published it. Until then the card shows the previous edition.
 
-The integration looks for the newest edition by itself: it tries this year, then the years before it (at most three), and it never goes back to an older edition than the one it already has. The chart is checked every hour, so after the publication the new list shows up within the hour. You do not have to change or update anything.
+You choose in the settings (**Edition**) which edition you want to see:
+
+- **This year** shows the newest edition. That is this year's list as soon as it is published, and last year's list until then.
+- **Last year** always shows the list of the year before this one, also after this year's list is published.
+
+Both follow the calendar by themselves. When a new year starts, "last year" moves on to the list that was "this year" before, and you do not have to change or update anything.
+
+The integration looks for the edition by itself: it tries the wanted year, then the years before it (at most three), and it never goes back to an older edition than the one it already has. The chart is checked every hour, so after the publication the new list shows up within the hour.
 
 The movement of a track (`new`, `risen`, `fallen`, `stale`) is the movement since the previous edition, as given by the chart itself.
 

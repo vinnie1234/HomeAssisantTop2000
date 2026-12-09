@@ -10,7 +10,8 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.top2000.const import CONF_SCAN_INTERVAL, DOMAIN
+from custom_components.top2000.chart import parse_edition
+from custom_components.top2000.const import CONF_EDITION, CONF_SCAN_INTERVAL, DOMAIN
 
 from .conftest import load_fixture_json
 
@@ -41,6 +42,12 @@ def chart_of(year: int) -> dict:
     chart["chartDate"] = f"{year}-12-25 00:00:00"
     chart["slug"] = f"npo-radio-2-top-2000-van-{year}-12-25"
     return chart
+
+
+def fixture_history_path(position: int) -> str:
+    """The statistics path (what a vote is kept by) of the track at this position of the fixture chart."""
+    edition = parse_edition(load_fixture_json("chart.json"))
+    return next(track.history_path for track in edition.tracks if track.position == position)
 
 
 def played_tracks_at(now: datetime, *, newest_started_ago: timedelta = timedelta(seconds=DEFAULT_SECONDS_PLAYED)) -> dict:
@@ -94,8 +101,13 @@ def mock_nporadio2(
     aioclient_mock.get(FIRST_TRACK_POSITIONS_URL, json=load_fixture_json("positions_1.json"))
 
 
-async def setup_integration(hass: HomeAssistant, scan_interval: int = 30) -> MockConfigEntry:
-    entry = MockConfigEntry(domain=DOMAIN, title="Top 2000", data={}, options={CONF_SCAN_INTERVAL: scan_interval})
+async def setup_integration(
+    hass: HomeAssistant, scan_interval: int = 30, edition: str | None = None
+) -> MockConfigEntry:
+    """Set the integration up. `edition` is the choice of the edition; without it the entry has none, like one
+    that was made before the choice existed."""
+    options = {CONF_SCAN_INTERVAL: scan_interval, **({CONF_EDITION: edition} if edition else {})}
+    entry = MockConfigEntry(domain=DOMAIN, title="Top 2000", data={}, options=options)
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

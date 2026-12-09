@@ -13,6 +13,7 @@ from .const import DOMAIN, SIGNAL_READY
 from .coordinator import Top2000ChartCoordinator, Top2000NowPlayingCoordinator
 from .runtime import Top2000Runtime
 from .track_history import TrackHistoryService
+from .vote_book import VoteBook, async_remove_stored_votes
 from .websocket import async_register_websocket
 
 PLATFORMS = [Platform.MEDIA_PLAYER, Platform.SENSOR]
@@ -48,7 +49,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await chart.async_config_entry_first_refresh()
     await now_playing.async_config_entry_first_refresh()
 
-    entry.runtime_data = Top2000Runtime(chart=chart, now_playing=now_playing, history=TrackHistoryService(api))
+    votes = VoteBook(hass, chart)
+    await votes.async_load()
+
+    entry.runtime_data = Top2000Runtime(
+        chart=chart, now_playing=now_playing, history=TrackHistoryService(api), votes=votes
+    )
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 
     await _async_register_frontend(hass)
@@ -59,6 +65,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """The integration is removed, not only reloaded: its votes go with it."""
+    await async_remove_stored_votes(hass)
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:

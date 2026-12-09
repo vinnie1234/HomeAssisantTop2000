@@ -19,3 +19,11 @@ class Top2000HttpError(Top2000ApiError):
 
 class Top2000DataError(Top2000Error):
     """The server answered, but not with the data we expect."""
+
+
+class Top2000VoteError(Top2000Error):
+    """A vote cannot be added or removed. `code` is what the card gets to know why."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
