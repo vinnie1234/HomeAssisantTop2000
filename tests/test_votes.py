@@ -7,6 +7,7 @@ from custom_components.top2000.votes import (
     add_vote,
     positions_by_person,
     remove_vote,
+    voted_tracks_by_person,
     voters_of,
     votes_from_storage,
     votes_to_storage,
@@ -90,6 +91,17 @@ def test_positions_are_the_positions_in_the_edition_best_first():
     votes = add_vote(votes, YEAR, ANNA, history_path_at(2))
 
     assert positions_by_person(votes, edition()) == {VINCENT: (1, 348, 1363), ANNA: (2,)}
+
+
+def test_the_voted_tracks_are_the_tracks_of_the_edition_best_first():
+    votes = Votes()
+    for position in (1363, 1, 348):
+        votes = add_vote(votes, YEAR, VINCENT, history_path_at(position))
+
+    tracks = voted_tracks_by_person(votes, edition())
+
+    assert [track.position for track in tracks[VINCENT]] == [1, 348, 1363]
+    assert [track.title for track in tracks[VINCENT]] == ["Bohemian Rhapsody", "Blauw", "I Want It All"]
 
 
 def test_a_vote_for_a_track_that_is_not_in_the_edition_has_no_position():

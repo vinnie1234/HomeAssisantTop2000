@@ -7,6 +7,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import Top2000ChartCoordinator, Top2000NowPlayingCoordinator
 from .entity import Top2000Entity, Top2000PlayingEntity
+from .payload import voted_tracks_payload
 from .vote_book import VoteBook
 
 
@@ -18,6 +19,7 @@ async def async_setup_entry(
         [
             Top2000PositionSensor(runtime.now_playing, entry, runtime.votes),
             Top2000EditionSensor(runtime.chart, entry),
+            Top2000VotesSensor(runtime.chart, entry, runtime.votes),
         ]
     )
 
@@ -69,6 +71,33 @@ class Top2000EditionSensor(Top2000Entity[Top2000ChartCoordinator], SensorEntity)
         return {
             "active": edition.active,
             "tracks": len(edition.tracks),
+            "starts_at": edition.starts_at.isoformat() if edition.starts_at else None,
+            "ends_at": edition.ends_at.isoformat() if edition.ends_at else None,
             "excel_url": edition.excel_url,
             "pdf_url": edition.pdf_url,
         }
+
+
+class Top2000VotesSensor(Top2000Entity[Top2000ChartCoordinator], SensorEntity):
+    """How many votes there are for the edition on show. The attribute `persons` has the tracks of each person."""
+
+    _attr_icon = "mdi:thumb-up-outline"
+
+    def __init__(self, coordinator: Top2000ChartCoordinator, entry: ConfigEntry, votes: VoteBook) -> None:
+        super().__init__(coordinator, entry, "votes")
+        self._votes = votes
+
+    @property
+    def native_value(self) -> int:
+        return sum(len(tracks) for tracks in self._votes.tracks().values())
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {
+            "year": self.coordinator.data.year,
+            "persons": voted_tracks_payload(self._votes.tracks()),
+        }
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._votes.async_add_listener(self.async_write_ha_state))

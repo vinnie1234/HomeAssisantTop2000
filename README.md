@@ -108,7 +108,8 @@ All entities belong to one device, **Top 2000**.
 |---|---|
 | `media_player.top_2000_now_playing` | `playing` while a track plays, `idle` in between. Title, artist, cover, duration and position are filled in. It has no controls. Attributes: `top2000_position` (empty when the track is not in the chart), `voted_by` (the persons who voted for the track, as entity ids) and `spotify_url` |
 | `sensor.top_2000_position_of_the_playing_track` | The position of the track that is playing. Unknown when nothing plays or the track is not in the chart. Attributes: `artist`, `title`, `previous_position`, `change` (places gained, negative when lost), `movement` (`new`, `risen`, `fallen` or `stale`) and `voted_by` |
-| `sensor.top_2000_edition` | The year of the edition that is loaded. Attributes: `active` (the edition is being broadcast), `tracks`, `excel_url` and `pdf_url` |
+| `sensor.top_2000_edition` | The year of the edition that is loaded. Attributes: `active` (the edition is being broadcast), `tracks`, `starts_at` and `ends_at` (when the first and the last track are on the radio, empty without broadcast times), `excel_url` and `pdf_url` |
+| `sensor.top_2000_votes` | The number of votes for the edition on show. Attributes: `year` and `persons`: for each person (entity id) the tracks they voted for, the first one on the radio first, each with `position`, `artist`, `title` and `broadcast` (when it is on the radio) |
 
 The entity ids can differ if you renamed the device or an entity.
 

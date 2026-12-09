@@ -60,6 +60,23 @@ def test_movement_is_derived_from_the_previous_position(position, previous, chan
     assert track.movement == movement
 
 
+def test_edition_runs_from_the_first_to_the_last_broadcast():
+    edition = parse_edition(load_fixture_json("chart.json"))
+
+    assert edition.starts_at.isoformat() == "2025-12-25T00:02:00+01:00"  # number 2000
+    assert edition.ends_at.isoformat() == "2025-12-31T23:51:03+01:00"  # number 1
+
+
+def test_edition_without_broadcast_times_has_no_start_and_end():
+    raw = load_fixture_json("chart.json")
+    for item in raw["positions"]:
+        del item["broadcastTime"]
+
+    edition = parse_edition(raw)
+
+    assert (edition.starts_at, edition.ends_at) == (None, None)
+
+
 def test_track_without_broadcast_time_has_none():
     raw = load_fixture_json("chart.json")
     del raw["positions"][0]["broadcastTime"]

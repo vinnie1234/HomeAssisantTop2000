@@ -367,6 +367,54 @@ async def test_entities_say_who_voted_for_the_track_that_is_playing(
     assert hass.states.get(player_id).attributes["voted_by"] == [VINCENT]
 
 
+async def test_votes_sensor_lists_the_tracks_of_each_person_in_the_order_they_are_on_the_radio(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    mock_nporadio2(aioclient_mock)
+    add_persons(hass)
+    entry = await setup_integration(hass)
+    sensor_id = entity_id(hass, entry, "sensor", "votes")
+    assert hass.states.get(sensor_id).state == "0"
+    assert hass.states.get(sensor_id).attributes["persons"] == {}
+    client = await hass_ws_client(hass)
+
+    for person, position in ((VINCENT, 1), (VINCENT, I_WANT_IT_ALL), (ANNA, 348)):
+        assert (await vote(client, "add_vote", person, position))["success"]
+    await hass.async_block_till_done()
+
+    votes = hass.states.get(sensor_id)
+    assert votes.state == "3"
+    assert votes.attributes["year"] == LAST_YEAR
+    assert votes.attributes["persons"] == {
+        VINCENT: [  # number 1 is on the radio last, so it comes after the track at 1363
+            {
+                "position": I_WANT_IT_ALL,
+                "artist": "Queen",
+                "title": "I Want It All",
+                "broadcast": "2025-12-27T01:35:45+01:00",
+            },
+            {
+                "position": 1,
+                "artist": "Queen",
+                "title": "Bohemian Rhapsody",
+                "broadcast": "2025-12-31T23:51:03+01:00",
+            },
+        ],
+        ANNA: [
+            {"position": 348, "artist": "The Scene", "title": "Blauw", "broadcast": "2025-12-30T14:46:58+01:00"}
+        ],
+    }
+
+    assert (await vote(client, "remove_vote", VINCENT, 1))["success"]
+    await hass.async_block_till_done()
+
+    assert hass.states.get(sensor_id).state == "2"
+    assert [track["position"] for track in hass.states.get(sensor_id).attributes["persons"][VINCENT]] == [I_WANT_IT_ALL]
+
+
 async def test_a_vote_for_another_track_does_not_show_on_the_entities(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,

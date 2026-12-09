@@ -42,6 +42,9 @@
       },
       "edition": {
         "name": "Editie"
+      },
+      "votes": {
+        "name": "Stemmen"
       }
     }
   },

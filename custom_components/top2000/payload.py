@@ -1,4 +1,7 @@
-"""What the Top 2000 card receives over the websocket. Plain data in, JSON-ready dicts out."""
+"""What leaves the integration as data: the websocket feed of the card and the attributes of the sensors.
+
+Plain data in, JSON-ready dicts out.
+"""
 
 from __future__ import annotations
 
@@ -32,6 +35,27 @@ def now_playing_payload(now_playing: NowPlaying | None) -> dict:
 def votes_payload(positions: dict[str, tuple[int, ...]]) -> dict:
     """The tracks each person voted for, as their positions in the edition on show."""
     return {"votes": {person: list(person_positions) for person, person_positions in positions.items()}}
+
+
+def voted_tracks_payload(tracks: dict[str, tuple[Track, ...]]) -> dict[str, list[dict]]:
+    """The tracks each person voted for, as the sensor shows them: the first one on the radio first.
+
+    A track without a broadcast time comes last.
+    """
+    return {
+        person: [
+            {
+                "position": track.position,
+                "artist": track.artist,
+                "title": track.title,
+                "broadcast": track.broadcast_time.isoformat() if track.broadcast_time else None,
+            }
+            for track in sorted(
+                person_tracks, key=lambda track: (track.broadcast_time is None, track.broadcast_time, track.position)
+            )
+        ]
+        for person, person_tracks in tracks.items()
+    }
 
 
 def history_payload(history: TrackHistory, summary: HistorySummary) -> dict:

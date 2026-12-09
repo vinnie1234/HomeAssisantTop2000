@@ -53,6 +53,8 @@ async def test_edition_sensor_shows_the_loaded_edition(
     assert edition.state == str(LAST_YEAR)
     assert edition.attributes["active"] is False
     assert edition.attributes["tracks"] == 10
+    assert edition.attributes["starts_at"] == "2025-12-25T00:02:00+01:00"
+    assert edition.attributes["ends_at"] == "2025-12-31T23:51:03+01:00"
     assert edition.attributes["excel_url"].endswith(".xls?v=1765830938")
 
 

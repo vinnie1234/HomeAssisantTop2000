@@ -22,6 +22,7 @@ from .votes import (
     add_vote,
     positions_by_person,
     remove_vote,
+    voted_tracks_by_person,
     voters_of,
     votes_from_storage,
     votes_to_storage,
@@ -64,6 +65,11 @@ class VoteBook:
         """The positions in the edition on show of the tracks each person voted for."""
         edition = self._chart.data
         return positions_by_person(self._votes, edition) if edition else {}
+
+    def tracks(self) -> dict[str, tuple[Track, ...]]:
+        """The tracks of the edition on show each person voted for, best position first."""
+        edition = self._chart.data
+        return voted_tracks_by_person(self._votes, edition) if edition else {}
 
     def voters_of(self, track: Track) -> tuple[str, ...]:
         """The persons who voted for this track of the edition on show."""

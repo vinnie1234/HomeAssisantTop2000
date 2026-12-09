@@ -54,6 +54,16 @@ class Edition:
     def year(self) -> int:
         return self.chart_date.year
 
+    @property
+    def starts_at(self) -> datetime | None:
+        """When the first track of the edition is on the radio; None when the chart has no broadcast times."""
+        return min((track.broadcast_time for track in self.tracks if track.broadcast_time), default=None)
+
+    @property
+    def ends_at(self) -> datetime | None:
+        """When the last track of the edition (the number one) is on the radio; None without broadcast times."""
+        return max((track.broadcast_time for track in self.tracks if track.broadcast_time), default=None)
+
 
 @dataclass(frozen=True, slots=True)
 class PlayedTrack:

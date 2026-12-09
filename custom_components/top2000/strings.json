@@ -42,6 +42,9 @@
       },
       "edition": {
         "name": "Edition"
+      },
+      "votes": {
+        "name": "Votes"
       }
     }
   },

@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from .errors import Top2000DataError
-from .models import Edition
+from .models import Edition, Track
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,18 +43,26 @@ def voters_of(votes: Votes, year: int, history_path: str) -> tuple[str, ...]:
     return tuple(sorted(person for person, paths in persons.items() if history_path in paths))
 
 
-def positions_by_person(votes: Votes, edition: Edition) -> dict[str, tuple[int, ...]]:
-    """The positions in this edition of the tracks each person voted for, best position first.
+def voted_tracks_by_person(votes: Votes, edition: Edition) -> dict[str, tuple[Track, ...]]:
+    """The tracks of this edition each person voted for, best position first.
 
     Only the tracks that are in the edition count. A person without such a track is left out.
     """
-    position_of = {track.history_path: track.position for track in edition.tracks}
-    result: dict[str, tuple[int, ...]] = {}
+    track_of = {track.history_path: track for track in edition.tracks}
+    result: dict[str, tuple[Track, ...]] = {}
     for person, paths in votes.by_year.get(edition.year, {}).items():
-        positions = sorted(position_of[path] for path in paths if path in position_of)
-        if positions:
-            result[person] = tuple(positions)
+        tracks = sorted((track_of[path] for path in paths if path in track_of), key=lambda track: track.position)
+        if tracks:
+            result[person] = tuple(tracks)
     return result
+
+
+def positions_by_person(votes: Votes, edition: Edition) -> dict[str, tuple[int, ...]]:
+    """The positions in this edition of the tracks each person voted for, best position first."""
+    return {
+        person: tuple(track.position for track in tracks)
+        for person, tracks in voted_tracks_by_person(votes, edition).items()
+    }
 
 
 def votes_to_storage(votes: Votes) -> dict:
