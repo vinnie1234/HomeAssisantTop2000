@@ -2,6 +2,7 @@
 
 import copy
 from datetime import datetime, timedelta
+import re
 from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
@@ -44,6 +45,41 @@ def chart_of(year: int) -> dict:
     return chart
 
 
+# What the fixture chart has not taken along from the edition before it: (position, position the edition before that, artist, title)
+DROPPED_OUT_TRACKS = (
+    (3, 9, "Fleetwood Mac", "Dreams"),
+    (1500, 0, "Pointer Sisters", "I'm So Excited"),
+)
+
+
+def history_path_of(artist: str, title: str) -> str:
+    def slug(text: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+    return f"/top2000/statistieken/door-de-jaren-heen/{slug(artist)}/{slug(title)}"
+
+
+def previous_chart_of(year: int) -> dict:
+    """The chart of the edition before the fixture's: the tracks the fixture names as its previous positions (each at
+    that position), and the tracks in DROPPED_OUT_TRACKS, which the fixture does not have."""
+    chart = chart_of(year)
+    template = chart["positions"][0]
+    kept = [
+        (item["position"]["previous"], 0, item["track"]["artist"], item["track"]["title"])
+        for item in load_fixture_json("chart.json")["positions"]
+        if item["position"]["previous"]
+    ]
+    chart["positions"] = [_chart_item(template, *entry) for entry in (*kept, *DROPPED_OUT_TRACKS)]
+    return chart
+
+
+def _chart_item(template: dict, position: int, previous: int, artist: str, title: str) -> dict:
+    item = copy.deepcopy(template)
+    item["position"] = {"current": position, "previous": previous, "label": "", "type": "new" if not previous else "stale"}
+    item["track"].update(artist=artist, title=title, historyUrl=history_path_of(artist, title))
+    return item
+
+
 def fixture_history_path(position: int) -> str:
     """The statistics path (what a vote is kept by) of the track at this position of the fixture chart."""
     edition = parse_edition(load_fixture_json("chart.json"))
@@ -77,19 +113,25 @@ def mock_nporadio2(
     played: dict | None = None,
     played_status: int = 200,
     chart_exc: Exception | None = None,
+    charts: dict[int, dict | Exception] | None = None,
 ) -> None:
     """The site as it is now. Starts over every time, so a test can change what the site answers.
 
     `published`: the years of which the chart is published; the API answers 500 for the others.
     `played`: the played tracks, by default the newest track started 93 seconds ago.
     `chart_exc`: every chart request fails with this.
+    `charts`: what a year answers instead of the fixture chart: a chart, or the exception the request fails with.
     """
     aioclient_mock.clear_requests()
+    charts = charts or {}
     for year in range(THIS_YEAR - 5, THIS_YEAR + 3):
+        answer = charts.get(year)
         if chart_exc is not None:
             aioclient_mock.get(chart_url(year), exc=chart_exc)
+        elif isinstance(answer, Exception):
+            aioclient_mock.get(chart_url(year), exc=answer)
         elif year in published:
-            aioclient_mock.get(chart_url(year), json=chart_of(year))
+            aioclient_mock.get(chart_url(year), json=answer or chart_of(year))
         else:
             aioclient_mock.get(chart_url(year), status=500, json={"error": True})
     aioclient_mock.get(

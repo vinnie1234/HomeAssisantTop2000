@@ -7,7 +7,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import Top2000ChartCoordinator, Top2000NowPlayingCoordinator
 from .entity import Top2000Entity, Top2000PlayingEntity
-from .payload import voted_tracks_payload
+from .payload import dropped_out_tracks_payload, voted_tracks_payload
 from .vote_book import VoteBook
 
 
@@ -20,6 +20,7 @@ async def async_setup_entry(
             Top2000PositionSensor(runtime.now_playing, entry, runtime.votes),
             Top2000EditionSensor(runtime.chart, entry),
             Top2000VotesSensor(runtime.chart, entry, runtime.votes),
+            Top2000DroppedOutSensor(runtime.chart, entry),
         ]
     )
 
@@ -75,6 +76,34 @@ class Top2000EditionSensor(Top2000Entity[Top2000ChartCoordinator], SensorEntity)
             "ends_at": edition.ends_at.isoformat() if edition.ends_at else None,
             "excel_url": edition.excel_url,
             "pdf_url": edition.pdf_url,
+        }
+
+
+class Top2000DroppedOutSensor(Top2000Entity[Top2000ChartCoordinator], SensorEntity):
+    """How many tracks of the previous edition are not in the edition on show. Unknown when the previous edition is not
+    available. The attribute `tracks` has those tracks and how they did in the previous edition."""
+
+    _attr_icon = "mdi:playlist-remove"
+    # A list of a hundred tracks or more is a lot for the database, and it is only ever read from the current state
+    _unrecorded_attributes = frozenset({"tracks"})
+
+    def __init__(self, coordinator: Top2000ChartCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator, entry, "dropped_out")
+
+    @property
+    def native_value(self) -> int | None:
+        dropped_out = self.coordinator.dropped_out
+        return len(dropped_out.tracks) if dropped_out else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        dropped_out = self.coordinator.dropped_out
+        if dropped_out is None:
+            return {"year": self.coordinator.data.year}
+        return {
+            "year": self.coordinator.data.year,
+            "previous_year": dropped_out.year,
+            "tracks": dropped_out_tracks_payload(dropped_out),
         }
 
 

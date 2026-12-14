@@ -3,7 +3,8 @@
  *
  * The NPO Radio 2 Top 2000: what is playing now, the whole chart (with search, filters and sorting) and
  * the statistics of a track: its position in every edition since 1999. The tracks a person voted for can be
- * marked, and are collected on their own tab.
+ * marked, and are collected on their own tab. The tracks of the previous chart that are not in this one any
+ * more ("Uit de lijst") have their own tab too, with how they did in the previous chart.
  *
  *   type: custom:top2000-card
  *   height: 560     # height of the list in px (optional)
@@ -144,6 +145,9 @@ const STYLE = `
   .move.same { color: var(--secondary-text-color); font-weight: 400; }
   .now-position .move, .detail-pos .move { min-width: 0; text-align: left; }
   .rows-end { padding: 12px 16px; text-align: center; font-size: 13px; color: var(--secondary-text-color); }
+  .note { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--divider-color); font-size: 13px; color: var(--secondary-text-color); }
+  .out-note { margin-top: 16px; padding: 12px; border-radius: 10px; background: var(--secondary-background-color);
+    font-size: 13px; color: var(--secondary-text-color); }
 
   .avatar { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
     border-radius: 50%; overflow: hidden; border: 1px solid var(--divider-color); background: var(--secondary-background-color);
@@ -302,6 +306,8 @@ class Top2000Card extends HTMLElement {
     this._edition = null; // null: not received yet, or not available
     this._editionReceived = false;
     this._byPosition = new Map();
+    this._dropped = null; // the tracks that dropped out of the chart: { year, tracks }; null when the previous chart is not available
+    this._droppedByPosition = new Map(); // position in the previous chart -> track
     this._now = { current: null, recent: [] };
     this._nowReceived = false;
     this._tab = "list";
@@ -311,7 +317,8 @@ class Top2000Card extends HTMLElement {
     this._rows = [];
     this._shown = 0;
     this._selected = null;
-    this._histories = new Map(); // position -> { status: "loading" | "error" | "ready", data }
+    this._selectedDropped = false; // the open track is one that dropped out: its position is the one in the previous chart
+    this._histories = new Map(); // history key (see _historyKey) -> { status: "loading" | "error" | "ready", data }
     this._votes = new Map(); // person (entity id) -> positions of the tracks the person voted for
     this._votersByPosition = new Map(); // position -> persons (entity ids) who voted for it
     this._voteError = null;
@@ -416,10 +423,18 @@ class Top2000Card extends HTMLElement {
     this._edition = edition;
     this._editionReceived = true;
     this._byPosition = new Map((edition?.tracks ?? []).map((track) => [track.position, track]));
+    this._dropped = edition?.dropped_out ?? null;
+    this._droppedByPosition = new Map((this._dropped?.tracks ?? []).map((track) => [track.position, track]));
     if (edition?.year !== previousYear) {
       // Another edition: the statistics and the open track are of the old one
       this._histories.clear();
       this._selected = null;
+      this._selectedDropped = false;
+    }
+    if (this._selectedDropped && !this._droppedByPosition.has(this._selected)) {
+      // The open track is not among those that dropped out any more
+      this._selected = null;
+      this._selectedDropped = false;
     }
     this._renderAll();
   }
@@ -446,19 +461,35 @@ class Top2000Card extends HTMLElement {
     return Boolean(current) && Date.now() < Date.parse(current.ended);
   }
 
-  async _loadHistory(position) {
-    this._histories.set(position, { status: "loading" });
+  /** A position of the chart and one of the tracks that dropped out can be the same number: they have their own statistics. */
+  _historyKey(position, dropped) {
+    return dropped ? `dropped-${position}` : position;
+  }
+
+  async _loadHistory(position, dropped) {
+    const key = this._historyKey(position, dropped);
+    this._histories.set(key, { status: "loading" });
     try {
-      const data = await this._hass.connection.sendMessagePromise({ type: TRACK_HISTORY, position });
-      this._histories.set(position, { status: "ready", data });
+      const data = await this._hass.connection.sendMessagePromise({ type: TRACK_HISTORY, position, ...(dropped ? { dropped_out: true } : {}) });
+      this._histories.set(key, { status: "ready", data });
     } catch (err) {
-      this._histories.set(position, { status: "error" });
+      this._histories.set(key, { status: "error" });
     }
-    if (this._selected === position) this._renderBody();
+    if (this._selected === position && this._selectedDropped === dropped) this._renderBody();
+  }
+
+  /** The tracks the list works on: the chart, or on the tab "Uit de lijst" the tracks that dropped out of it. */
+  _tracksOfTab() {
+    return this._tab === "dropped" ? this._dropped?.tracks ?? [] : this._edition?.tracks ?? [];
+  }
+
+  /** The tabs that show tracks in a list, with the search, the filters and the sorting. */
+  _isListTab() {
+    return this._tab === "list" || this._tab === "dropped";
   }
 
   _visibleTracks() {
-    const tracks = this._edition?.tracks ?? [];
+    const tracks = this._tracksOfTab();
     const filter = FILTERS.find((candidate) => candidate.id === this._filter);
     const sort = SORTS.find((candidate) => candidate.id === this._sort);
     const query = this._query.trim().toLowerCase();
@@ -478,6 +509,7 @@ class Top2000Card extends HTMLElement {
         <div class="now-slot"></div>
         <div class="tabs" role="tablist">
           <button class="tab" role="tab" data-tab="list" type="button">Lijst</button>
+          <button class="tab" role="tab" data-tab="dropped" type="button">Uit de lijst</button>
           <button class="tab" role="tab" data-tab="recent" type="button">Gedraaid</button>
           <button class="tab" role="tab" data-tab="votes" type="button">Stemmen</button>
         </div>
@@ -554,12 +586,13 @@ class Top2000Card extends HTMLElement {
     if (person) return this._toggleVote(person.dataset.vote);
     if (event.target.closest(".to-list")) return this._showTab("list");
     const row = event.target.closest("[data-position]");
-    if (row) this._openTrack(Number(row.dataset.position));
+    if (row) this._openTrack(Number(row.dataset.position), row.dataset.dropped === "true");
   }
 
   _showTab(tab) {
     this._tab = tab;
     this._selected = null;
+    this._selectedDropped = false;
     this._renderTabs();
     this._renderBody({ toTop: true });
   }
@@ -591,11 +624,12 @@ class Top2000Card extends HTMLElement {
     }
   }
 
-  _openTrack(position) {
-    if (!this._byPosition.has(position)) return;
+  _openTrack(position, dropped = false) {
+    if (!(dropped ? this._droppedByPosition : this._byPosition).has(position)) return;
     // Remember the place in the list, so that "Terug" brings the user back to it
-    this._listView = this._selected === null && this._tab === "list" ? { top: this._el.body.scrollTop, shown: this._shown } : null;
+    this._listView = this._selected === null && this._isListTab() ? { top: this._el.body.scrollTop, shown: this._shown } : null;
     this._selected = position;
+    this._selectedDropped = dropped;
     this._voteError = null;
     this._renderBody({ toTop: true });
   }
@@ -603,13 +637,14 @@ class Top2000Card extends HTMLElement {
   _closeTrack() {
     const view = this._listView;
     this._selected = null;
+    this._selectedDropped = false;
     this._listView = null;
     this._renderBody({ shown: view?.shown });
-    if (view && this._tab === "list") this._el.body.scrollTop = view.top;
+    if (view && this._isListTab()) this._el.body.scrollTop = view.top;
   }
 
   _retryHistory() {
-    this._histories.delete(this._selected);
+    this._histories.delete(this._historyKey(this._selected, this._selectedDropped));
     this._renderBody();
   }
 
@@ -716,10 +751,10 @@ class Top2000Card extends HTMLElement {
   }
 
   _renderToolbar() {
-    const showToolbar = this._tab === "list" && this._selected === null && Boolean(this._edition);
+    const showToolbar = this._isListTab() && this._selected === null && Boolean(this._edition) && (this._tab === "list" || Boolean(this._dropped));
     this._el.toolbar.hidden = !showToolbar;
     if (!showToolbar) return;
-    const tracks = this._edition.tracks;
+    const tracks = this._tracksOfTab();
     this._el.filters.innerHTML = FILTERS.map(
       (filter) => `<button class="chip" type="button" data-filter="${filter.id}" aria-pressed="${filter.id === this._filter}">${filter.label}` +
         `<span class="count">${numbers.format(tracks.filter(filter.test).length)}</span></button>`,
@@ -735,10 +770,12 @@ class Top2000Card extends HTMLElement {
     if (this._failed) body.innerHTML = this._statusHtml("De Top 2000 is niet geladen. Is de integratie toegevoegd?", "error");
     else if (!this._editionReceived) body.innerHTML = this._statusHtml("De lijst wordt geladen…", "loading");
     else if (!this._edition) body.innerHTML = this._statusHtml("De Top 2000 is nog niet beschikbaar.");
-    else if (this._selected !== null) body.innerHTML = this._detailHtml(this._byPosition.get(this._selected));
+    else if (this._selected !== null) body.innerHTML = this._detailHtml((this._selectedDropped ? this._droppedByPosition : this._byPosition).get(this._selected));
     else if (this._tab === "recent") body.innerHTML = this._recentHtml();
     else if (this._tab === "votes") body.innerHTML = this._votesHtml();
-    else this._renderList(shown);
+    else if (this._tab === "dropped" && !this._dropped) {
+      body.innerHTML = this._statusHtml(`De Top 2000 van ${this._edition.year - 1} is niet beschikbaar, dus het is niet bekend welke nummers eruit zijn.`);
+    } else this._renderList(shown);
     if (toTop) body.scrollTop = 0;
     if (this._selected !== null) this._ensureHistory();
   }
@@ -766,10 +803,11 @@ class Top2000Card extends HTMLElement {
     return `<span class="avatar" aria-hidden="true">${esc(Array.from(person.name)[0] ?? "?")}${picture}</span>`;
   }
 
-  _rowHtml(track, { voters = true } = {}) {
-    const playing = this._isPlaying() && this._now.current.position === track.position;
+  _rowHtml(track, { voters = true, dropped = false } = {}) {
+    // A track that dropped out is not in the chart, so it is never the one that plays
+    const playing = !dropped && this._isPlaying() && this._now.current.position === track.position;
     const equalizer = playing ? `<span class="equalizer" role="img" aria-label="Speelt nu"><i></i><i></i><i></i></span>` : "";
-    return `<button class="row${playing ? " playing" : ""}" type="button" data-position="${track.position}">
+    return `<button class="row${playing ? " playing" : ""}" type="button" data-position="${track.position}"${dropped ? ` data-dropped="true"` : ""}>
         <span class="pos">${numbers.format(track.position)}</span>
         ${cover(track.cover)}
         <span class="text"><span class="title">${esc(track.title)}</span><span class="artist">${esc(track.artist)}</span></span>
@@ -778,26 +816,34 @@ class Top2000Card extends HTMLElement {
   }
 
   _renderList(shown) {
-    const total = this._edition.tracks.length;
+    const dropped = this._tab === "dropped";
+    const total = this._tracksOfTab().length;
     this._rows = this._visibleTracks();
     this._shown = Math.min(shown, this._rows.length);
+    const what = dropped ? `nummers uit ${this._dropped.year} die er niet meer in staan` : "nummers";
     this._el.summary.textContent =
-      this._rows.length === total ? `${numbers.format(total)} nummers` : `${numbers.format(this._rows.length)} van ${numbers.format(total)} nummers`;
+      this._rows.length === total ? `${numbers.format(total)} ${what}` : `${numbers.format(this._rows.length)} van ${numbers.format(total)} ${what}`;
     if (!this._rows.length) {
-      this._el.body.innerHTML = `<div class="status"><span>Geen nummers gevonden.</span><button class="btn reset" type="button">Zoekopdracht en filter wissen</button></div>`;
+      const text = dropped && !total ? `Er zijn geen nummers uit de lijst van ${this._dropped.year} gegaan.` : "Geen nummers gevonden.";
+      this._el.body.innerHTML = `<div class="status"><span>${text}</span>${total ? `<button class="btn reset" type="button">Zoekopdracht en filter wissen</button>` : ""}</div>`;
       return;
     }
-    this._el.body.innerHTML = `<div class="rows">${this._rows.slice(0, this._shown).map((track) => this._rowHtml(track)).join("")}</div>`;
+    // The positions and the arrows of a track that dropped out are of the previous chart: say so
+    const note = dropped
+      ? `<p class="note">Deze nummers stonden in de Top 2000 van ${this._dropped.year} en staan niet in die van ${this._edition.year}. De positie en de pijl zijn van ${this._dropped.year}.</p>`
+      : "";
+    this._el.body.innerHTML = `${note}<div class="rows">${this._rows.slice(0, this._shown).map((track) => this._rowHtml(track, { dropped })).join("")}</div>`;
   }
 
   /** The list is drawn in pages: the next page is added when the end comes near. */
   _showMoreRows() {
     const body = this._el.body;
-    if (this._selected !== null || this._tab !== "list" || this._shown >= this._rows.length) return;
+    if (this._selected !== null || !this._isListTab() || this._shown >= this._rows.length) return;
     if (body.scrollTop + body.clientHeight < body.scrollHeight - 300) return;
+    const dropped = this._tab === "dropped";
     const next = this._rows.slice(this._shown, this._shown + PAGE_SIZE);
     this._shown += next.length;
-    body.querySelector(".rows").insertAdjacentHTML("beforeend", next.map((track) => this._rowHtml(track)).join(""));
+    body.querySelector(".rows").insertAdjacentHTML("beforeend", next.map((track) => this._rowHtml(track, { dropped })).join(""));
   }
 
   /** What plays changes without the list being drawn again: move the marker. */
@@ -807,7 +853,7 @@ class Top2000Card extends HTMLElement {
       row.querySelector(".equalizer")?.remove();
     }
     const position = this._isPlaying() ? this._now.current.position : null;
-    const row = position === null ? null : this._el.body.querySelector(`.row[data-position="${position}"]`);
+    const row = position === null ? null : this._el.body.querySelector(`.row[data-position="${position}"]:not([data-dropped])`);
     if (!row) return;
     row.classList.add("playing");
     row.querySelector(".move").insertAdjacentHTML("beforebegin", `<span class="equalizer" role="img" aria-label="Speelt nu"><i></i><i></i><i></i></span>`);
@@ -835,12 +881,18 @@ class Top2000Card extends HTMLElement {
   /* ---------- one track ---------- */
 
   _ensureHistory() {
-    if (!this._histories.has(this._selected)) this._loadHistory(this._selected);
+    if (!this._histories.has(this._historyKey(this._selected, this._selectedDropped))) this._loadHistory(this._selected, this._selectedDropped);
   }
 
   _factsHtml(track, history) {
     const facts = [];
-    facts.push(track.previous === null ? "Nieuw in de lijst" : `Vorig jaar #${numbers.format(track.previous)}`);
+    if (this._selectedDropped) {
+      const year = this._dropped.year;
+      facts.push(`Niet meer in de lijst van ${this._edition.year}`);
+      facts.push(track.previous === null ? `Nieuw in de lijst in ${year}` : `In ${year - 1} #${numbers.format(track.previous)}`);
+    } else {
+      facts.push(track.previous === null ? "Nieuw in de lijst" : `Vorig jaar #${numbers.format(track.previous)}`);
+    }
     if (history?.status === "ready" && history.data.release_year) facts.push(`Uitgebracht in ${history.data.release_year}`);
     if (track.broadcast) {
       const when = new Date(track.broadcast);
@@ -850,7 +902,8 @@ class Top2000Card extends HTMLElement {
   }
 
   _detailHtml(track) {
-    const history = this._histories.get(track.position);
+    const dropped = this._selectedDropped;
+    const history = this._histories.get(this._historyKey(track.position, dropped));
     return `<div class="detail">
         <button class="btn back" type="button"><ha-icon icon="mdi:arrow-left"></ha-icon>Terug</button>
         <div class="detail-head">
@@ -858,13 +911,18 @@ class Top2000Card extends HTMLElement {
           <div>
             <div class="detail-title">${esc(track.title)}</div>
             <div class="detail-artist">${esc(track.artist)}</div>
-            <div class="detail-pos"><span class="big">#${numbers.format(track.position)}</span>${moveBadge(track)}</div>
+            <div class="detail-pos"><span class="big">#${numbers.format(track.position)}</span>${moveBadge(track)}${dropped ? `<span class="muted">in ${this._dropped.year}</span>` : ""}</div>
             <div class="detail-facts">${this._factsHtml(track, history)}</div>
           </div>
         </div>
-        ${this._voteBoxHtml(track.position)}
+        ${dropped ? this._droppedNoteHtml() : this._voteBoxHtml(track.position)}
         ${this._historyHtml(history)}
       </div>`;
+  }
+
+  /** A track that dropped out cannot be voted for: say what the numbers above are about. */
+  _droppedNoteHtml() {
+    return `<div class="out-note">Dit nummer staat niet meer in de Top 2000 van ${this._edition.year}. De positie, de pijl en de datum hierboven zijn van ${this._dropped.year}.</div>`;
   }
 
   /** One button per person of Home Assistant: pressed when the person voted for this track. */
@@ -912,7 +970,7 @@ class Top2000Card extends HTMLElement {
   }
 
   _onResize() {
-    const showsChart = this._selected !== null && this._histories.get(this._selected)?.status === "ready";
+    const showsChart = this._selected !== null && this._histories.get(this._historyKey(this._selected, this._selectedDropped))?.status === "ready";
     if (showsChart && Math.max(280, this._el.body.clientWidth - 32) !== this._drawnWidth) this._renderBody();
   }
 
@@ -934,7 +992,7 @@ class Top2000Card extends HTMLElement {
         ${tile("Eerste keer", String(summary.first_year))}
       </div>
       <div class="chart-title">Positie per editie</div>
-      ${historyChart(years, edition.year, this._chartWidth())}
+      ${historyChart(years, this._selectedDropped ? this._dropped.year : edition.year, this._chartWidth())}
       <div class="chart-note">Hoger in de grafiek is een hogere positie. Een open cirkeltje onderaan: dat jaar stond het nummer niet in de lijst.</div>`;
   }
 }

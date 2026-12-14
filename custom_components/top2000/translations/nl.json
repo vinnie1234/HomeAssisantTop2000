@@ -45,6 +45,9 @@
       },
       "votes": {
         "name": "Stemmen"
+      },
+      "dropped_out": {
+        "name": "Uit de lijst"
       }
     }
   },

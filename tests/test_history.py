@@ -110,3 +110,13 @@ def test_edition_on_show_replaces_what_the_statistics_say_about_that_year():
     assert extended.years[-1] == YearPosition(2025, 1363)
     assert len(extended.years) == len(history.years)  # replaced, not added
     assert history.years[-1] == YearPosition(2025, None)  # the original is not changed
+
+
+def test_a_year_the_track_is_not_in_can_be_added():
+    history = parse_history(1, load_fixture_json("positions_1.json"))
+
+    extended = with_edition(history, 2026, None)
+
+    assert extended.years[-1] == YearPosition(2026, None)
+    assert summarize(extended).appearances == summarize(history).appearances  # not in it, so no appearance
+    assert summarize(extended).editions == summarize(history).editions + 1

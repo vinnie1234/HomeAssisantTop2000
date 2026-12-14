@@ -45,6 +45,9 @@
       },
       "votes": {
         "name": "Votes"
+      },
+      "dropped_out": {
+        "name": "Dropped out"
       }
     }
   },

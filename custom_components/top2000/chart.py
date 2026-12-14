@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from .errors import Top2000DataError
-from .models import Edition, Track
+from .models import DroppedOut, Edition, Track
 
 
 def parse_edition(raw: dict) -> Edition:
@@ -26,6 +26,16 @@ def parse_edition(raw: dict) -> Edition:
     if not tracks:
         raise Top2000DataError("The Top 2000 chart has no positions")
     return edition
+
+
+def find_dropped_out(previous: Edition, edition: Edition) -> DroppedOut:
+    """The tracks of the previous edition that are not in this one.
+
+    Every track of a chart names the position it had in the previous edition, so a position that no track names any
+    more is a track that dropped out. Names and ids cannot be compared: the same track has other ids in other editions.
+    """
+    kept = {track.previous_position for track in edition.tracks if track.previous_position is not None}
+    return DroppedOut(year=previous.year, tracks=tuple(track for track in previous.tracks if track.position not in kept))
 
 
 def _parse_track(item: dict) -> Track:

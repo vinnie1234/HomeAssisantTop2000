@@ -36,9 +36,9 @@ def parse_history(track_id: int, raw: list[dict]) -> TrackHistory:
     return TrackHistory(track_id=track_id, release_year=release_year, years=years)
 
 
-def with_edition(history: TrackHistory, year: int, position: int) -> TrackHistory:
-    """The history with the position of the edition on show. The chart is the authority on its own edition,
-    and the statistics may not have that year yet (or not have the track in it yet)."""
+def with_edition(history: TrackHistory, year: int, position: int | None) -> TrackHistory:
+    """The history with the position of an edition (None: the track is not in it). The chart is the authority on
+    its own edition, and the statistics may not have that year yet (or not have the track in it yet)."""
     other_years = (entry for entry in history.years if entry.year != year)
     years = tuple(sorted((*other_years, YearPosition(year, position)), key=lambda entry: entry.year))
     return TrackHistory(track_id=history.track_id, release_year=history.release_year, years=years)

@@ -5,10 +5,10 @@ Plain data in, JSON-ready dicts out.
 
 from __future__ import annotations
 
-from .models import Edition, HistorySummary, NowPlaying, PlayedTrack, Track, TrackHistory, YearPosition
+from .models import DroppedOut, Edition, HistorySummary, NowPlaying, PlayedTrack, Track, TrackHistory, YearPosition
 
 
-def edition_payload(edition: Edition | None) -> dict:
+def edition_payload(edition: Edition | None, dropped_out: DroppedOut | None = None) -> dict:
     if edition is None:
         return {"edition": None}
     return {
@@ -18,8 +18,31 @@ def edition_payload(edition: Edition | None) -> dict:
             "excel_url": edition.excel_url,
             "pdf_url": edition.pdf_url,
             "tracks": [_track_payload(track) for track in edition.tracks],
+            # None: the previous edition is not available, so it is not known what dropped out
+            "dropped_out": (
+                {"year": dropped_out.year, "tracks": [_track_payload(track) for track in dropped_out.tracks]}
+                if dropped_out
+                else None
+            ),
         }
     }
+
+
+def dropped_out_tracks_payload(dropped_out: DroppedOut) -> list[dict]:
+    """The tracks that dropped out, as the sensor shows them: how they did in the previous edition, best position first."""
+    return [
+        {
+            "position": track.position,
+            "previous_position": track.previous_position,
+            "change": track.change,
+            "movement": track.movement,
+            "artist": track.artist,
+            "title": track.title,
+            "cover": track.cover_url,
+            "broadcast": track.broadcast_time.isoformat() if track.broadcast_time else None,
+        }
+        for track in dropped_out.tracks
+    ]
 
 
 def now_playing_payload(now_playing: NowPlaying | None) -> dict:

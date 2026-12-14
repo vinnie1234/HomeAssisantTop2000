@@ -74,9 +74,10 @@ The text on the card is in Dutch. If the card does not show up in the list, relo
 |---|---|
 | `height` | Height of the list in pixels (default `560`) |
 
-The card has three tabs:
+The card has four tabs:
 
 - **Lijst** shows the full list. Search on title, artist or position, filter on *Nieuw* / *Stijgers* / *Dalers*, and sort on position, artist, title or the biggest risers and fallers. The list loads 100 tracks at a time. Tap a track for its statistics.
+- **Uit de lijst** shows the tracks that were in the list of the previous edition and are not in this one any more. It has the same search, filters and sorting. Position, arrow and broadcast time are those of the previous edition: how the track did there. Tap a track for its statistics, which end with the open circle of the edition it dropped out of. See [Dropped out](#dropped-out).
 - **Gedraaid** shows the last 50 tracks that were played. A track that is in the Top 2000 opens its statistics.
 - **Stemmen** shows, per person, the tracks they voted for. See [Votes](#votes).
 
@@ -100,6 +101,14 @@ Keep track of the tracks you (or someone in the house) voted for in the Top 2000
 
 Automations can use the votes too: see the attribute `voted_by` of the entities below.
 
+## Dropped out
+
+The tracks that were in last year's list and are not in this year's list. The integration loads the edition before the one on show (once, it does not change any more) and compares the two. Every track of a chart says which position it had in the previous edition, so a position in the previous edition that no track names any more is a track that dropped out. Names and ids are not compared, because the same track has different ids in different editions.
+
+- Each track keeps how it did in the previous edition: its position there, the position the edition before that (and so the arrow), and when it was on the radio.
+- When the previous edition is not available (not published, or the request failed) it is not known what dropped out: the sensor is `unknown` and the tab says so. The next hourly update tries again.
+- It follows the edition on show: with **Last year** chosen it is what dropped out between the year before last year and last year.
+
 ## Entities
 
 All entities belong to one device, **Top 2000**.
@@ -109,6 +118,7 @@ All entities belong to one device, **Top 2000**.
 | `media_player.top_2000_now_playing` | `playing` while a track plays, `idle` in between. Title, artist, cover, duration and position are filled in. It has no controls. Attributes: `top2000_position` (empty when the track is not in the chart), `voted_by` (the persons who voted for the track, as entity ids) and `spotify_url` |
 | `sensor.top_2000_position_of_the_playing_track` | The position of the track that is playing. Unknown when nothing plays or the track is not in the chart. Attributes: `artist`, `title`, `previous_position`, `change` (places gained, negative when lost), `movement` (`new`, `risen`, `fallen` or `stale`) and `voted_by` |
 | `sensor.top_2000_edition` | The year of the edition that is loaded. Attributes: `active` (the edition is being broadcast), `tracks`, `starts_at` and `ends_at` (when the first and the last track are on the radio, empty without broadcast times), `excel_url` and `pdf_url` |
+| `sensor.top_2000_dropped_out` | The number of tracks of the previous edition that are not in the edition on show. Unknown when the previous edition is not available. Attributes: `year` (the edition on show), `previous_year` and `tracks`: the tracks that dropped out, best position first, each with `position` (in the previous edition), `previous_position` (the edition before that, empty for a new entry), `change`, `movement`, `artist`, `title`, `cover` and `broadcast` (when it was on the radio in the previous edition). `tracks` is not kept in the database |
 | `sensor.top_2000_votes` | The number of votes for the edition on show. Attributes: `year` and `persons`: for each person (entity id) the tracks they voted for, the first one on the radio first, each with `position`, `artist`, `title` and `broadcast` (when it is on the radio) |
 
 The entity ids can differ if you renamed the device or an entity.

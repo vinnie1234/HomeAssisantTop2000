@@ -57,7 +57,7 @@ def _send_on_update(
 
     @callback
     def _send_chart() -> None:
-        payload = {"kind": KIND_CHART, **edition_payload(runtime.chart.data)}
+        payload = {"kind": KIND_CHART, **edition_payload(runtime.chart.data, runtime.chart.dropped_out)}
         connection.send_message(websocket_api.event_message(msg_id, payload))
         _send_votes()  # the positions of the votes are the ones of this edition
 
@@ -112,17 +112,25 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/track_history", vol.Required("position"): vol.All(int, vol.Range(min=1))}
+    {
+        vol.Required("type"): f"{DOMAIN}/track_history",
+        vol.Required("position"): vol.All(int, vol.Range(min=1)),
+        # The position is one of the tracks that dropped out (their position in the previous edition), not of the edition on show
+        vol.Optional("dropped_out", default=False): bool,
+    }
 )
 @websocket_api.async_response
 async def ws_track_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """How the track at this position of the edition on show did in the editions."""
+    """How the track at this position of the edition on show (or of the previous edition, for a track that dropped out)
+    did in the editions."""
     runtime = _loaded_runtime(hass)
     edition = runtime.chart.data if runtime else None
     if edition is None:
         connection.send_error(msg["id"], "not_ready", "The Top 2000 is not loaded yet")
         return
-    track = next((track for track in edition.tracks if track.position == msg["position"]), None)
+    dropped_out = runtime.chart.dropped_out
+    tracks = (dropped_out.tracks if dropped_out else ()) if msg["dropped_out"] else edition.tracks
+    track = next((track for track in tracks if track.position == msg["position"]), None)
     if track is None:
         connection.send_error(msg["id"], "not_found", f"There is no position {msg['position']} in the Top 2000")
         return
@@ -132,7 +140,11 @@ async def ws_track_history(hass: HomeAssistant, connection: websocket_api.Active
     except Top2000Error as err:
         connection.send_error(msg["id"], "history_unavailable", str(err))
         return
-    history = with_edition(remembered, edition.year, track.position)
+    if msg["dropped_out"]:
+        # It was in the previous edition and is not in this one
+        history = with_edition(with_edition(remembered, dropped_out.year, track.position), edition.year, None)
+    else:
+        history = with_edition(remembered, edition.year, track.position)
     connection.send_result(msg["id"], history_payload(history, summarize(history)))
 
 

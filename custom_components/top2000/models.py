@@ -66,6 +66,14 @@ class Edition:
 
 
 @dataclass(frozen=True, slots=True)
+class DroppedOut:
+    """The tracks that were in the previous edition and are not in the edition on show."""
+
+    year: int  # the previous edition
+    tracks: tuple[Track, ...]  # as they were in that edition (its positions, its movement), ordered by position
+
+
+@dataclass(frozen=True, slots=True)
 class PlayedTrack:
     """A track Radio 2 played."""
 
