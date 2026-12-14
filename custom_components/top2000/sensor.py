@@ -111,6 +111,8 @@ class Top2000VotesSensor(Top2000Entity[Top2000ChartCoordinator], SensorEntity):
     """How many votes there are for the edition on show. The attribute `persons` has the tracks of each person."""
 
     _attr_icon = "mdi:thumb-up-outline"
+    # The tracks of every person are written again with each vote; they are only ever read from the current state
+    _unrecorded_attributes = frozenset({"persons"})
 
     def __init__(self, coordinator: Top2000ChartCoordinator, entry: ConfigEntry, votes: VoteBook) -> None:
         super().__init__(coordinator, entry, "votes")

@@ -367,6 +367,19 @@ async def test_entities_say_who_voted_for_the_track_that_is_playing(
     assert hass.states.get(player_id).attributes["voted_by"] == [VINCENT]
 
 
+async def test_the_lists_of_tracks_of_the_sensors_are_kept_out_of_the_database(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, freezer: FrozenDateTimeFactory
+) -> None:
+    mock_nporadio2(aioclient_mock)
+    entry = await setup_integration(hass)
+
+    def unrecorded(key: str) -> frozenset[str]:
+        return hass.states.get(entity_id(hass, entry, "sensor", key)).state_info["unrecorded_attributes"]
+
+    assert "persons" in unrecorded("votes")
+    assert "tracks" in unrecorded("dropped_out")
+
+
 async def test_votes_sensor_lists_the_tracks_of_each_person_in_the_order_they_are_on_the_radio(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
