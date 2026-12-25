@@ -17,6 +17,8 @@ from .models import Track
 _ARTIST_FILLER = frozenset({"the", "and", "en", "ft", "feat", "featuring", "vs", "x", "with", "met"})
 # A version note at the end of a title: "(Albumversie)", "(Live)", "(Remastered 2011)"
 _TRAILING_NOTE = re.compile(r"\s*\([^)]*\)\s*$")
+# During the broadcast, Radio 2 prefixes the played track title with its position, e.g. "#1851: Stop Crying Your Heart Out"
+_LEADING_POSITION = re.compile(r"^\s*#\d+\s*:\s*")
 
 
 def _plain(text: str) -> str:
@@ -26,9 +28,10 @@ def _plain(text: str) -> str:
 
 def normalize_title(title: str) -> str:
     """'Kayleigh (Albumversie)' -> 'kayleigh'. Empty when nothing usable is left."""
-    without_note = _TRAILING_NOTE.sub("", title)
+    without_position = _LEADING_POSITION.sub("", title)
+    without_note = _TRAILING_NOTE.sub("", without_position)
     # A title that is nothing but a note, such as "(Live)", keeps it
-    return re.sub(r"[^a-z0-9]+", "", _plain(without_note or title))
+    return re.sub(r"[^a-z0-9]+", "", _plain(without_note or without_position))
 
 
 def artist_words(artist: str) -> frozenset[str]:

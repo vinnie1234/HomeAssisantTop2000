@@ -16,6 +16,10 @@ def matcher() -> TrackMatcher:
     [
         ("Kayleigh (Albumversie)", "kayleigh"),
         ("Lola (live)", "lola"),
+        ("#1851: Stop Crying Your Heart Out", "stopcryingyourheartout"),
+        ("#1898: Won't Get Fooled Again (Albumversie)", "wontgetfooledagain"),
+        ("#1851: (Live)", "live"),
+        ("#9 Dream", "9dream"),
         ("Mr. Brightside", "mrbrightside"),
         ("Beyoncé", "beyonce"),
         ("(I Can't Get No) Satisfaction", "icantgetnosatisfaction"),
@@ -45,7 +49,9 @@ def test_artist_words(artist, words):
     ("artist", "title", "position"),
     [
         ("Queen", "I Want It All", 1363),
+        ("Queen", "#1363: I Want It All", 1363),
         ("Alice In Chains", "Rooster", 1098),  # the chart says "Rooster (Albumversie)"
+        ("Alice In Chains", "#1098: Rooster", 1098),
         ("Scene", "Blauw", 348),  # the chart says "The Scene"
         ("Communards", "Don't Leave Me This Way", 1459),  # the chart adds "& Sarah Jane Morris"
         ("Harry Styles", "Golden", 1334),  # two different tracks are called "Golden"
