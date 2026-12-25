@@ -120,7 +120,7 @@ const STYLE = `
     color: var(--primary-text-color); font: inherit; font-size: 13px; }
   .summary { font-size: 12.5px; color: var(--secondary-text-color); }
 
-  .body { max-height: var(--list-height, 560px); overflow-y: auto; }
+  .body { position: relative; max-height: var(--list-height, 560px); overflow-y: auto; }
   /* One track is shown in full: the page scrolls, not a box inside the card */
   .body.open { max-height: none; overflow-y: visible; }
   .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 16px; border: 0; text-align: left;
@@ -323,6 +323,8 @@ class Top2000Card extends HTMLElement {
     this._votersByPosition = new Map(); // position -> persons (entity ids) who voted for it
     this._voteError = null;
     this._failed = false;
+    this._scrolledToCurrent = false;
+    this._pendingScrollPosition = null;
     // A cover that cannot be loaded leaves its grey square; load errors do not bubble, so listen while capturing
     this.shadowRoot.addEventListener("error", (event) => event.target.tagName === "IMG" && event.target.classList.add("broken"), true);
   }
@@ -437,6 +439,7 @@ class Top2000Card extends HTMLElement {
       this._selectedDropped = false;
     }
     this._renderAll();
+    this._jumpToCurrentIfInitial();
   }
 
   _onNowPlaying(event) {
@@ -446,6 +449,38 @@ class Top2000Card extends HTMLElement {
     // The same track as before: leave the block alone, so that it is not read out again every refresh
     if (this._nowKey() !== previousKey) this._renderNow();
     if (this._tab === "recent" && this._selected === null) this._renderBody();
+    this._jumpToCurrentIfInitial();
+  }
+
+  /** The position of the track playing now, or of the most recent listed track when between tracks. */
+  _currentOrRecentPosition() {
+    if (this._isPlaying() && this._now.current.position !== null) return this._now.current.position;
+    return this._now.recent.find((played) => played.position !== null)?.position ?? null;
+  }
+
+  /** On initial load during a live edition, render down to the current position and scroll the list to it. */
+  _jumpToCurrentIfInitial() {
+    if (this._scrolledToCurrent || !this._edition || !this._nowReceived) return;
+    this._scrolledToCurrent = true;
+    if (!this._edition.active) return;
+    if (this._tab !== "list" || this._selected !== null || this._query.trim() !== "" || this._filter !== "all" || this._sort !== "position") return;
+    const position = this._currentOrRecentPosition();
+    if (position === null) return;
+    const index = this._rows.findIndex((track) => track.position === position);
+    if (index < 0) return;
+    this._pendingScrollPosition = position;
+    this._renderBody({ shown: Math.max(PAGE_SIZE, index + PAGE_SIZE) });
+    requestAnimationFrame(() => this._scrollToPending());
+  }
+
+  _scrollToPending() {
+    const position = this._pendingScrollPosition;
+    if (position === null || this._selected !== null || this._tab !== "list") return;
+    const body = this._el.body;
+    const row = body.querySelector(`.row[data-position="${position}"]:not([data-dropped])`);
+    if (!row || body.clientHeight === 0) return;
+    this._pendingScrollPosition = null;
+    body.scrollTop = Math.max(0, row.offsetTop - (body.clientHeight - row.offsetHeight) / 2);
   }
 
   /** What the "now playing" block shows, so that it is only drawn again when that changes. */
@@ -551,10 +586,14 @@ class Top2000Card extends HTMLElement {
       this._showTab(tab.dataset.tab);
     });
     this._el.input.addEventListener("input", () => {
+      this._pendingScrollPosition = null;
+      this._scrolledToCurrent = true;
       this._query = this._el.input.value;
       this._renderBody({ toTop: true });
     });
     this._el.search.querySelector(".clear").addEventListener("click", () => {
+      this._pendingScrollPosition = null;
+      this._scrolledToCurrent = true;
       this._el.input.value = "";
       this._query = "";
       this._el.input.focus();
@@ -563,10 +602,14 @@ class Top2000Card extends HTMLElement {
     this._el.filters.addEventListener("click", (event) => {
       const chip = event.target.closest("[data-filter]");
       if (!chip) return;
+      this._pendingScrollPosition = null;
+      this._scrolledToCurrent = true;
       this._filter = chip.dataset.filter;
       this._renderBody({ toTop: true });
     });
     this._el.sort.addEventListener("change", () => {
+      this._pendingScrollPosition = null;
+      this._scrolledToCurrent = true;
       this._sort = this._el.sort.value;
       this._renderBody({ toTop: true });
     });
@@ -590,6 +633,8 @@ class Top2000Card extends HTMLElement {
   }
 
   _showTab(tab) {
+    this._pendingScrollPosition = null;
+    this._scrolledToCurrent = true;
     this._tab = tab;
     this._selected = null;
     this._selectedDropped = false;
@@ -626,6 +671,8 @@ class Top2000Card extends HTMLElement {
 
   _openTrack(position, dropped = false) {
     if (!(dropped ? this._droppedByPosition : this._byPosition).has(position)) return;
+    this._pendingScrollPosition = null;
+    this._scrolledToCurrent = true;
     // Remember the place in the list, so that "Terug" brings the user back to it
     this._listView = this._selected === null && this._isListTab() ? { top: this._el.body.scrollTop, shown: this._shown } : null;
     this._selected = position;
@@ -970,6 +1017,7 @@ class Top2000Card extends HTMLElement {
   }
 
   _onResize() {
+    this._scrollToPending();
     const showsChart = this._selected !== null && this._histories.get(this._historyKey(this._selected, this._selectedDropped))?.status === "ready";
     if (showsChart && Math.max(280, this._el.body.clientWidth - 32) !== this._drawnWidth) this._renderBody();
   }
